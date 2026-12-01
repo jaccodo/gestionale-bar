@@ -60,6 +60,10 @@ header .wrap{padding-block:14px 0;display:flex;flex-direction:column;gap:10px}
 h1{font-family:var(--f-display);font-weight:700;font-size:1.45rem;margin:0;letter-spacing:-.01em}
 .acct{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:var(--band-fg);font-weight:700;cursor:pointer;display:grid;place-items:center}
 .tabs{display:none}
+/* Brioche dentro il gestionale */
+#v-brioche{margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
+.brioche-frame{display:block;width:100%;height:calc(100dvh - 62px - 70px - env(safe-area-inset-bottom,0px));border:0;background:var(--bg)}
+body:has(#v-brioche:not([hidden])) main{padding-bottom:0}
 /* Home: riquadri delle sezioni */
 .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media (min-width:700px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -504,6 +508,7 @@ body.lim .solo-pieno{display:none!important}
     <section id="v-rs" class="viz" hidden></section>
     <section id="v-riepilogo" hidden></section>
     <section id="v-domande" hidden></section>
+    <section id="v-brioche" hidden></section>
   </div>
 </main>
 <nav class="bnav" id="bnav" aria-label="Sezioni"></nav>
@@ -884,7 +889,7 @@ function speseMese(m){
 }
 let G = {};          // giorni: { 'AAAA-MM-GG': { incasso1, mattina, incasso2, note } }
 let me = null, backend = null;
-let view = ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','domande'].includes(ssGet('bar-vista')) ? ssGet('bar-vista') : 'home';
+let view = ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','domande','brioche'].includes(ssGet('bar-vista')) ? ssGet('bar-vista') : 'home';
 let month = ssGet('bar-mese') || TODAY().slice(0, 7);   // 'AAAA-MM'
 
 const monthDays = m => { const [y, mo] = m.split('-').map(Number); const n = new Date(y, mo, 0).getDate(); return Array.from({ length: n }, (_, i) => `${m}-${pad(i+1)}`); };
@@ -944,12 +949,12 @@ function render0(){
   $('next').disabled = lvl === 'm' ? month >= cur : lvl === 'y' ? y >= +cur.slice(0, 4) : yearsStart + 11 >= +cur.slice(0, 4);
   $('oggi').hidden = lvl === 'm' && month === cur;
   if(LIM && view === 'spese') view = 'home';
-  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','domande']){
+  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','domande','brioche']){
     $('tab-' + v)?.setAttribute('aria-selected', view === v);
     $('v-' + v).hidden = view !== v || (v === 'stipendi' && rsOpen);
   }
   $('v-rs').hidden = !(view === 'stipendi' && rsOpen);
-  $('monthbar').hidden = view === 'home' || (view === 'stipendi' && rsOpen);
+  $('monthbar').hidden = view === 'home' || view === 'brioche' || (view === 'stipendi' && rsOpen);
   disegnaBarra();
   if(view === 'home') renderHome();
   else if(view === 'giorni') renderGiorni();
@@ -958,6 +963,7 @@ function render0(){
   else if(view === 'fatture') renderFatture();
   else if(view === 'stipendi') rsOpen ? renderRS() : renderStipendi();
   else if(view === 'domande') renderDomande();
+  else if(view === 'brioche') renderBrioche();
   else renderRiepilogo();
 }
 
@@ -1578,6 +1584,7 @@ const ICO = {
   fatture: '<path d="M7 3h7l5 5v12.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   stipendi: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.6 14.9c2.3.2 4.1 1.8 4.6 4.6"/>',
   riepilogo: '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx=".5"/><rect x="10.5" y="6" width="3" height="12" rx=".5"/><rect x="15.5" y="13" width="3" height="5" rx=".5"/>',
+  brioche: '<path d="M4 15c0-4.5 3.6-8 8-8s8 3.5 8 8"/><path d="M4 15c2 2 5 3 8 3s6-1 8-3"/><path d="M9 8.2 10.5 17M15 8.2 13.5 17"/>',
   domande: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8v.4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
@@ -1589,6 +1596,7 @@ const SEZ = [
   { v: 'stipendi', nome: 'Stipendi', sub: 'buste paga, F24 e compensi soci' },
   { v: 'riepilogo', nome: 'Riepilogo', sub: 'ricavi, costi, utile, costo al giorno' },
   { v: 'domande', nome: 'FAQ', sub: 'domande con risposta sui conti' },
+  { v: 'brioche', nome: 'Brioche', sub: 'brioche giornaliere dei pasticceri' },
 ];
 // Sezioni della barra in basso (oltre a Home), scelte da ogni socio: bar_impostazioni/barra_<uid>.
 const BARRA_BASE = ['giorni', 'spese', 'riepilogo', 'domande'];
@@ -1639,6 +1647,24 @@ $('barraSalva').onclick = async () => {
   try{ await backend.setBarra(nuova); aggiornaBarra(nuova); $('dlgBarra').close(); toast('Barra salvata'); }
   catch(er){ $('barraErr').textContent = 'Non riuscito: ' + (er.message || 'riprova'); $('barraErr').hidden = false; }
 };
+
+/* ---------- Brioche (prova): l'app Brioche dentro il gestionale ----------
+   Stesso sito (jaccodo.github.io) e stesso Firebase: dentro la cornice si è già entrati con lo stesso account.
+   La cornice si crea alla prima apertura e poi resta, così passando da una sezione all'altra non si ricarica. */
+let briocheCornice = null;
+function renderBrioche(){
+  if(briocheCornice) return requestAnimationFrame(altezzaBrioche);
+  const base = location.hostname.endsWith('github.io') ? '/brioche/' : 'https://jaccodo.github.io/brioche/';
+  briocheCornice = document.createElement('iframe');
+  briocheCornice.className = 'brioche-frame';
+  briocheCornice.title = 'App Brioche';
+  briocheCornice.src = base + (DEMO ? '?prova' : '');
+  $('v-brioche').append(briocheCornice);
+  requestAnimationFrame(altezzaBrioche);
+}
+// La cornice riempie lo spazio fra il suo inizio e la barra in basso.
+function altezzaBrioche(){ if(!briocheCornice || view !== 'brioche') return; const top = briocheCornice.getBoundingClientRect().top + scrollY, fine = $('bnav').getBoundingClientRect().top + scrollY; briocheCornice.style.height = Math.max(320, fine - top) + 'px'; }
+addEventListener('resize', altezzaBrioche);
 
 /* ---------- fatture (Incasso1) ---------- */
 // Elenco fornitori: i primi 12, oppure tutti dopo aver toccato "mostra tutti".
