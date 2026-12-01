@@ -19,7 +19,7 @@
 :root{
   --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1f27; --muted:#5d6470; --line:#e2e5eb; --soft:#eef0f4;
   --band:#1c2230; --band-fg:#f3f5f9; --band-muted:#9aa3b5;
-  --accent:#1c2230; --on-accent:#ffffff;
+  --accent:#1c2230; --on-accent:#ffffff; --ico:#1f6b4f;
   --i1:#2f63b6; --i1-soft:#e4ecf8; --i2:#c0562f; --i2-soft:#f8e8e1;
   --am:#b98100; --am-soft:#fbf0d6; --pm:#5a4fb0; --pm-soft:#ebe8f8;
   --t0:#2f7d5b; --t1:#c0562f; --t2:#3b6fb6; --t3:#a8437f; --t4:#8a7a18; --t5:#6a52b8; --t6:#1f8a99; --t7:#8a5a2b; --t8:#5b6b8a;
@@ -32,7 +32,7 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d;
   --band:#161a22; --band-fg:#eef1f6; --band-muted:#8e97a8;
-  --accent:#e9ecf2; --on-accent:#12151c;
+  --accent:#e9ecf2; --on-accent:#12151c; --ico:#5fd896;
   --i1:#79a4e6; --i1-soft:#1a2639; --i2:#ec8a62; --i2-soft:#3a2219;
   --am:#f0c15f; --am-soft:#382a10; --pm:#a591ea; --pm-soft:#272240;
   --hol:#f07070; --hol-soft:#3a1818;
@@ -41,7 +41,7 @@
 :root[data-theme="dark"]{
   --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d;
   --band:#161a22; --band-fg:#eef1f6; --band-muted:#8e97a8;
-  --accent:#e9ecf2; --on-accent:#12151c;
+  --accent:#e9ecf2; --on-accent:#12151c; --ico:#5fd896;
   --i1:#79a4e6; --i1-soft:#1a2639; --i2:#ec8a62; --i2-soft:#3a2219;
   --am:#f0c15f; --am-soft:#382a10; --pm:#a591ea; --pm-soft:#272240;
   --hol:#f07070; --hol-soft:#3a1818;
@@ -59,7 +59,26 @@ header .wrap{padding-block:14px 0;display:flex;flex-direction:column;gap:10px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 h1{font-family:var(--f-display);font-weight:700;font-size:1.45rem;margin:0;letter-spacing:-.01em}
 .acct{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:var(--band-fg);font-weight:700;cursor:pointer;display:grid;place-items:center}
-.tabs{display:flex;gap:2px;margin-inline:-4px;overflow-x:auto;scrollbar-width:none}
+.tabs{display:none}
+/* Home: riquadri delle sezioni */
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:700px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.hcard{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-height:118px;cursor:pointer;color:var(--fg);font:inherit;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.hcard:active{transform:scale(.98)}
+.hcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hcard svg{width:26px;height:26px;color:var(--ico)}
+.hcard b{font-size:1.06rem;font-weight:700;line-height:1.2}
+.hcard span.s{font-size:.82rem;color:var(--muted);line-height:1.3}
+.home-hi{margin:2px 0 14px;font-size:.92rem;color:var(--muted)}
+.home-pers{display:block;margin:16px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:.86rem;text-decoration:underline;cursor:pointer}
+/* Barra in basso */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px max(6px,env(safe-area-inset-bottom,0px))}
+.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;color:var(--muted);font:inherit;font-size:.7rem;font-weight:600;padding:4px 2px;cursor:pointer;min-width:0}
+.bnav button svg{width:24px;height:24px}
+.bnav button[aria-current="page"]{color:var(--ico)}
+.bnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.con-bnav main{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+body.con-bnav .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .tabs::-webkit-scrollbar{display:none}
 @media (max-width:480px){.tab{padding:10px 8px 12px;font-size:.86rem}}
 .tab{flex:none;border:0;background:transparent;color:var(--band-muted);font-weight:600;font-size:.92rem;padding:10px 12px 12px;cursor:pointer;border-bottom:3px solid transparent}
@@ -445,17 +464,17 @@ body.lim .solo-pieno{display:none!important}
 <header>
   <div class="wrap">
     <div class="top">
-      <h1>Gestionale Bar</h1>
+      <h1 id="h1Home" role="button" tabindex="0" style="cursor:pointer" title="Torna alla Home">Gestionale Bar</h1>
       <button class="acct" id="acct" type="button" aria-label="Account">·</button>
     </div>
     <nav class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tab-giorni" aria-selected="true" type="button">Giorni</button>
+      <button class="tab" role="tab" id="tab-giorni" aria-selected="true" type="button">Giornaliero</button>
       <button class="tab" role="tab" id="tab-calendario" aria-selected="false" type="button">Calendario</button>
       <button class="tab" role="tab" id="tab-spese" aria-selected="false" type="button" data-solo-pieno><span class="p2">Spese</span></button>
       <button class="tab" role="tab" id="tab-fatture" aria-selected="false" type="button">Fatture</button>
       <button class="tab" role="tab" id="tab-stipendi" aria-selected="false" type="button">Stipendi</button>
       <button class="tab" role="tab" id="tab-riepilogo" aria-selected="false" type="button">Riepilogo</button>
-      <button class="tab" role="tab" id="tab-domande" aria-selected="false" type="button">Domande</button>
+      <button class="tab" role="tab" id="tab-domande" aria-selected="false" type="button">FAQ</button>
     </nav>
   </div>
 </header>
@@ -476,6 +495,7 @@ body.lim .solo-pieno{display:none!important}
         <button class="icon-btn" id="next" type="button" aria-label="Mese successivo">›</button>
       </div>
     </div>
+    <section id="v-home" hidden></section>
     <section id="v-giorni"></section>
     <section id="v-calendario" class="cal" hidden></section>
     <section id="v-spese" hidden></section>
@@ -486,6 +506,16 @@ body.lim .solo-pieno{display:none!important}
     <section id="v-domande" hidden></section>
   </div>
 </main>
+<nav class="bnav" id="bnav" aria-label="Sezioni"></nav>
+<dialog id="dlgBarra">
+  <form class="sheet" method="dialog" novalidate>
+    <h2 style="text-transform:none">Barra in basso</h2>
+    <p class="sub" style="margin:-8px 0 12px">Scegli fino a 4 sezioni da avere sempre in basso (Home c'è sempre). Vale solo per il tuo account.</p>
+    <div class="chips" id="barraScelte" role="group" aria-label="Sezioni della barra"></div>
+    <p class="err" id="barraErr" hidden></p>
+    <div class="actions" style="margin-top:14px"><button class="btn ghost" id="barraAnnulla" type="button">Annulla</button><button class="btn" id="barraSalva" type="button">Salva</button></div>
+  </form>
+</dialog>
 
 <dialog id="dlg">
   <form class="sheet" id="dayForm" method="dialog" novalidate>
@@ -854,7 +884,7 @@ function speseMese(m){
 }
 let G = {};          // giorni: { 'AAAA-MM-GG': { incasso1, mattina, incasso2, note } }
 let me = null, backend = null;
-let view = ['giorni','calendario','spese','fatture','stipendi','riepilogo','domande'].includes(ssGet('bar-vista')) ? ssGet('bar-vista') : 'giorni';
+let view = ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','domande'].includes(ssGet('bar-vista')) ? ssGet('bar-vista') : 'home';
 let month = ssGet('bar-mese') || TODAY().slice(0, 7);   // 'AAAA-MM'
 
 const monthDays = m => { const [y, mo] = m.split('-').map(Number); const n = new Date(y, mo, 0).getDate(); return Array.from({ length: n }, (_, i) => `${m}-${pad(i+1)}`); };
@@ -910,13 +940,16 @@ function render0(){
   $('mTitle').classList.toggle('zoom', lvl !== 'a');
   $('next').disabled = lvl === 'm' ? month >= cur : lvl === 'y' ? y >= +cur.slice(0, 4) : yearsStart + 11 >= +cur.slice(0, 4);
   $('oggi').hidden = lvl === 'm' && month === cur;
-  for(const v of ['giorni','calendario','spese','fatture','stipendi','riepilogo','domande']){
-    $('tab-' + v).setAttribute('aria-selected', view === v);
+  if(LIM && view === 'spese') view = 'home';
+  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','domande']){
+    $('tab-' + v)?.setAttribute('aria-selected', view === v);
     $('v-' + v).hidden = view !== v || (v === 'stipendi' && rsOpen);
   }
   $('v-rs').hidden = !(view === 'stipendi' && rsOpen);
-  $('monthbar').hidden = view === 'stipendi' && rsOpen;
-  if(view === 'giorni') renderGiorni();
+  $('monthbar').hidden = view === 'home' || (view === 'stipendi' && rsOpen);
+  disegnaBarra();
+  if(view === 'home') renderHome();
+  else if(view === 'giorni') renderGiorni();
   else if(view === 'calendario') renderCal();
   else if(view === 'spese') renderSpese();
   else if(view === 'fatture') renderFatture();
@@ -1532,6 +1565,77 @@ $('v-domande').addEventListener('click', e => {
   dqAperta = dqAperta === b.dataset.q ? null : b.dataset.q;
   render();
 });
+
+/* ---------- Home e barra in basso ---------- */
+const ICO = {
+  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
+  giorni: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  calendario: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 13.5h2M14 13.5h2M8 17h2"/>',
+  spese: '<path d="M5 8h14l-1.2 11.5a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  fatture: '<path d="M7 3h7l5 5v12.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  stipendi: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><circle cx="17" cy="9.5" r="2.4"/><path d="M15.6 14.9c2.3.2 4.1 1.8 4.6 4.6"/>',
+  riepilogo: '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx=".5"/><rect x="10.5" y="6" width="3" height="12" rx=".5"/><rect x="15.5" y="13" width="3" height="5" rx=".5"/>',
+  domande: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.8v.4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+};
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
+const SEZ = [
+  { v: 'giorni', nome: 'Giornaliero', sub: 'incassi, mattina e note del giorno' },
+  { v: 'calendario', nome: 'Calendario', sub: 'mese, anno, festività e torta' },
+  { v: 'spese', nome: 'Spese', sub: 'spese di Incasso2, cerca, da rimettere', a2: true },
+  { v: 'fatture', nome: 'Fatture', sub: 'fatture ricevute e categorie' },
+  { v: 'stipendi', nome: 'Stipendi', sub: 'buste paga, F24 e compensi soci' },
+  { v: 'riepilogo', nome: 'Riepilogo', sub: 'ricavi, costi, utile, costo al giorno' },
+  { v: 'domande', nome: 'FAQ', sub: 'domande con risposta sui conti' },
+];
+// Sezioni della barra in basso (oltre a Home), scelte da ogni socio: bar_impostazioni/barra_<uid>.
+const BARRA_BASE = ['giorni', 'spese', 'riepilogo', 'domande'];
+let BARRA = (() => { try{ const b = JSON.parse(lsGet('bar-barra') || 'null'); if(Array.isArray(b)) return b; }catch(e){} return BARRA_BASE; })();
+function aggiornaBarra(l){
+  BARRA = Array.isArray(l) && l.length ? l.filter(v => SEZ.some(x => x.v === v)).slice(0, 4) : BARRA_BASE;
+  lsSet('bar-barra', JSON.stringify(BARRA)); disegnaBarra();
+}
+function disegnaBarra(){
+  const voci = [{ v: 'home', nome: 'Home' }, ...BARRA.map(v => SEZ.find(x => x.v === v)).filter(x => x && !(LIM && x.a2))];
+  $('bnav').innerHTML = voci.map(x => `<button type="button" data-vai="${x.v}"${view === x.v ? ' aria-current="page"' : ''}>${svg(x.v)}<span>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</span></button>`).join('');
+  document.body.classList.add('con-bnav');
+}
+$('bnav').addEventListener('click', e => { const b = e.target.closest('[data-vai]'); if(!b) return; if(b.dataset.vai === 'stipendi') rsOpen = false; setView(b.dataset.vai); });
+function renderHome(){
+  const oggi = TODAY(), g = G[oggi];
+  const nome = (me?.nome || '').split(' ')[0];
+  const ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
+  const riga = hasInc(g) ? `Oggi: ${eur(LIM ? (g.incasso1 || 0) : tot(g))} di incassi.` : 'Oggi non ci sono ancora incassi segnati.';
+  $('v-home').innerHTML = `<p class="home-hi">${saluto}${nome ? ' ' + esc(nome) : ''} · ${esc(fLong.format(parse(oggi)))}. ${riga}</p>
+    <div class="home-grid">${SEZ.map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${x.sub}</span></button>`).join('')}</div>
+    <button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button>`;
+}
+$('v-home').addEventListener('click', e => {
+  if(e.target.closest('#barraApri')) return apriBarra();
+  const b = e.target.closest('[data-vai]'); if(!b) return;
+  if(b.dataset.vai === 'stipendi') rsOpen = false;
+  calLevel = 'm'; setView(b.dataset.vai);
+});
+let barraSel = [];
+function disegnaScelte(){
+  $('barraScelte').innerHTML = SEZ.filter(x => !(LIM && x.a2)).map(x => `<button type="button" class="chip" data-s="${x.v}" aria-pressed="${barraSel.includes(x.v)}">${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</button>`).join('');
+}
+function apriBarra(){ barraSel = BARRA.filter(v => !(LIM && SEZ.find(x => x.v === v)?.a2)); $('barraErr').hidden = true; disegnaScelte(); $('dlgBarra').showModal(); }
+$('barraScelte').addEventListener('click', e => {
+  const b = e.target.closest('[data-s]'); if(!b) return;
+  const v = b.dataset.s;
+  if(barraSel.includes(v)) barraSel = barraSel.filter(x => x !== v);
+  else if(barraSel.length >= 4){ $('barraErr').textContent = 'Al massimo 4 sezioni: togline una prima.'; $('barraErr').hidden = false; return; }
+  else barraSel = SEZ.map(x => x.v).filter(x => x === v || barraSel.includes(x));
+  $('barraErr').hidden = true; disegnaScelte();
+});
+$('barraAnnulla').onclick = () => $('dlgBarra').close();
+$('dlgBarra').addEventListener('click', e => { if(e.target === $('dlgBarra')) $('dlgBarra').close(); });
+$('barraSalva').onclick = async () => {
+  // Nella vista ridotta le sezioni nascoste restano quelle salvate prima.
+  const nuova = LIM ? [...barraSel, ...BARRA.filter(v => SEZ.find(x => x.v === v)?.a2)].slice(0, 4) : barraSel;
+  try{ await backend.setBarra(nuova); aggiornaBarra(nuova); $('dlgBarra').close(); toast('Barra salvata'); }
+  catch(er){ $('barraErr').textContent = 'Non riuscito: ' + (er.message || 'riprova'); $('barraErr').hidden = false; }
+};
 
 /* ---------- fatture (Incasso1) ---------- */
 // Elenco fornitori: i primi 12, oppure tutti dopo aver toccato "mostra tutti".
@@ -2415,6 +2519,7 @@ $('tab-fatture').onclick = () => setView('fatture');
 $('tab-stipendi').onclick = () => { rsOpen = false; setView('stipendi'); };
 $('tab-riepilogo').onclick = () => setView('riepilogo');
 $('tab-domande').onclick = () => setView('domande');
+$('h1Home')?.addEventListener('click', () => setView('home'));
 
 // Tocco su giorno/mese/anno nel calendario; pizzico con due dita, Ctrl+rotella e scorrimento laterale in tutte le schede.
 (() => {
@@ -2720,6 +2825,7 @@ function startDemo(){
     addFatture: async list => { FT = [...FT, ...list]; storeFt(); },
     setPromemoria: async p => { lsSet('bar-prova-prom', JSON.stringify(p)); },
     setIva: async n => lsSet('bar-prova-iva', String(n)),
+    setBarra: async l => lsSet('bar-prova-barra', JSON.stringify(l)),
     setCatFt: async m => { CATF = m; lsSet('bar-prova-catft', JSON.stringify(CATF)); render(); if($('dlgCat').open) drawCat(); },
     setFtCat: async (id, c) => { FT = FT.map(f => f.id === id ? (c ? { ...f, categoria: c } : (({ categoria, ...r }) => r)(f)) : f); storeFt(); },
     delFattura: async id => { FT = FT.filter(f => f.id !== id); storeFt(); },
@@ -2731,6 +2837,7 @@ function startDemo(){
     logout: async () => { try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_SP); localStorage.removeItem(KEY_ST); localStorage.removeItem(KEY_FT); localStorage.removeItem('bar-prova-prom'); localStorage.removeItem('bar-prova-catft'); localStorage.removeItem('bar-prova-accesso'); localStorage.removeItem('bar-prova-iva'); }catch(e){} location.href = location.pathname; },
   };
   { const v = Number(lsGet('bar-prova-iva')); if(lsGet('bar-prova-iva') && Number.isFinite(v)) IVA_INC = v; }
+  try{ const b = JSON.parse(lsGet('bar-prova-barra') || 'null'); if(b) aggiornaBarra(b); }catch(e){}
   $('notice').innerHTML = '<div class="banner">Simulazione: dati finti, solo in questo browser, il database vero non viene toccato. "Esci" dal menu in alto a destra chiude la simulazione.</div>';
   gate(null);
   signedIn({ email: 'prova@locale', nome: 'Prova' });
@@ -2777,6 +2884,7 @@ async function startFirebase(){
       delFattura: id => run(S.deleteDoc(S.doc(ftCol, id))),
       setCatFt: m => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'categorie_fatture'), { mappa: m, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
       setFtCat: (id, c) => run(S.updateDoc(S.doc(ftCol, id), { categoria: c ? c : S.deleteField() })),
+      setBarra: l => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'barra_' + auth.currentUser.uid), { sezioni: l, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
       setIva: n => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'iva'), { aliquota: n, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
       setPromemoria: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_fatture'), { ...p, da: auth.currentUser.email })),
       getAccesso: async () => { const s = await run(S.getDoc(S.doc(db, 'bar_impostazioni', 'accesso'))); return s.exists() ? s.data() : null; },
@@ -2850,6 +2958,7 @@ async function startFirebase(){
             first = false; gate(null); signedIn({ email: user.email, nome: user.displayName });
           unsubs.push(S.onSnapshot(tipiDoc, s3 => { TIPI = s3.exists() ? s3.data() : {}; render(); }, () => {}));
           unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'categorie_fatture'), s8 => { CATF = (s8.exists() && s8.data().mappa) || {}; render(); if($('dlgCat').open) drawCat(); }, () => {}));
+          unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'barra_' + user.uid), s11 => { if(s11.exists()) aggiornaBarra(s11.data().sezioni); }, () => {}));
           unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'iva'), s9 => { const a = s9.exists() ? Number(s9.data().aliquota) : NaN; IVA_INC = Number.isFinite(a) ? a : 10; render(); }, () => {}));
           unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'promemoria_fatture'), s7 => { promStato = s7.exists() ? s7.data() : null; }, () => {}));
           let seedFatto = false;
