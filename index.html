@@ -2542,6 +2542,8 @@ function signedIn(u){
   sbloccato = false;
   sblocca().then(m => {
     LIM = m === 'lim'; sbloccato = true;
+    // Dopo ogni accesso si parte dalla Home, sul mese in corso.
+    view = 'home'; rsOpen = false; calLevel = 'm'; month = TODAY().slice(0, 7);
     document.body.classList.toggle('lim', LIM);
     if(LIM && view === 'spese') view = 'giorni';
     gate(null); render();
@@ -2825,7 +2827,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v44';
+const APP_VER = 'bar-v45';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
@@ -2836,11 +2838,12 @@ async function controllaAggiornamento(){
     if(v && v !== APP_VER && !document.querySelector('dialog[open]')) location.reload();
   }catch(e){}
 }
-// Se l'app resta in sottofondo più di 15 minuti, quando la riapri torna alla Home (come un'apertura nuova).
 let nascostaDa = 0;
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'hidden'){ nascostaDa = Date.now(); return; }
-  if(nascostaDa && Date.now() - nascostaDa > 15 * 60e3 && view !== 'home' && !document.querySelector('dialog[open]')){ rsOpen = false; calLevel = 'm'; month = TODAY().slice(0, 7); setView('home'); }
+  // Ogni volta che si riapre l'app (dopo più di 30 secondi fuori) si torna alla Home. Sotto i 30 secondi no:
+  // così scegliere un file da importare o rispondere a un messaggio al volo non fa perdere il punto.
+  if(nascostaDa && Date.now() - nascostaDa > 30e3 && view !== 'home' && !document.querySelector('dialog[open]')){ rsOpen = false; calLevel = 'm'; month = TODAY().slice(0, 7); setView('home'); }
   nascostaDa = 0;
   controllaAggiornamento();
 });
