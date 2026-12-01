@@ -65,14 +65,14 @@ h1{font-family:var(--f-display);font-weight:700;font-size:1.45rem;margin:0;lette
 .app-frame{display:block;width:100%;height:calc(100dvh - 62px - 70px - env(safe-area-inset-bottom,0px));border:0;background:var(--bg)}
 body:has(.v-app:not([hidden])) main{padding-bottom:0}
 /* Home: riquadri delle sezioni */
-.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:700px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.hcard{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-height:118px;cursor:pointer;color:var(--fg);font:inherit;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.hcard{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 14px;min-height:98px;cursor:pointer;color:var(--fg);font:inherit;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .hcard:active{transform:scale(.98)}
 .hcard:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hcard svg{width:26px;height:26px;color:var(--ico)}
-.hcard b{font-size:1.06rem;font-weight:700;line-height:1.2}
-.hcard span.s{font-size:.82rem;color:var(--muted);line-height:1.3}
+.hcard svg{width:24px;height:24px;color:var(--ico)}
+.hcard b{font-size:.98rem;font-weight:700;line-height:1.2}
+.hcard span.s{font-size:.76rem;color:var(--muted);line-height:1.3}
 .home-hi{margin:2px 0 14px;font-size:.92rem;color:var(--muted)}
 .home-pers{display:block;margin:16px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:.86rem;text-decoration:underline;cursor:pointer}
 /* Barra in basso */
@@ -1464,7 +1464,8 @@ function renderEsterna(v){
     const a = ESTERNE[v], base = location.hostname.endsWith('github.io') ? `/${a.dir}/` : `https://jaccodo.github.io/${a.dir}/`;
     const f = cornici[v] = document.createElement('iframe');
     f.className = 'app-frame'; f.title = a.titolo;
-    f.src = base + (DEMO && a.prova ? '?prova' : '');
+    // ?dentro: l'app nasconde la sua intestazione, qui c'è già quella del Cactus Cafe.
+    f.src = base + '?dentro' + (DEMO && a.prova ? '&prova' : '');
     $('v-' + v).append(f);
   }
   altezzaCornice(); requestAnimationFrame(altezzaCornice);
@@ -2824,7 +2825,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v43';
+const APP_VER = 'bar-v44';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
