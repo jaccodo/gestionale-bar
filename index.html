@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Gestionale Bar</title>
+<title>Cactus Cafe</title>
 <meta name="theme-color" content="#1c2230">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -468,7 +468,7 @@ body.lim .solo-pieno{display:none!important}
 <header>
   <div class="wrap">
     <div class="top">
-      <h1 id="h1Home" role="button" tabindex="0" style="cursor:pointer" title="Torna alla Home">Gestionale Bar</h1>
+      <h1 id="h1Home" role="button" tabindex="0" style="cursor:pointer" title="Torna alla Home">Cactus Cafe</h1>
       <button class="acct" id="acct" type="button" aria-label="Account">·</button>
     </div>
     <nav class="tabs" role="tablist">
@@ -695,9 +695,9 @@ body.lim .solo-pieno{display:none!important}
 </dialog>
 
 <div class="gate" id="gate">
-  <div id="gate-loading"><h2>Gestionale Bar</h2><p id="gate-loading-msg">Apro il gestionale…</p></div>
+  <div id="gate-loading"><h2>Cactus Cafe</h2><p id="gate-loading-msg">Apro il gestionale…</p></div>
   <div id="gate-login" hidden>
-    <h2>Gestionale Bar</h2>
+    <h2>Cactus Cafe</h2>
     <p>Accedi con il tuo account Google per segnare e vedere gli incassi.</p>
     <button class="btn" id="loginBtn" type="button">Accedi con Google</button>
     <p class="err" id="gate-login-err" hidden></p>
@@ -708,7 +708,7 @@ body.lim .solo-pieno{display:none!important}
     <button class="btn" id="switchBtn" type="button">Usa un altro account</button>
   </div>
   <form id="gate-pw" hidden novalidate>
-    <h2>Gestionale Bar</h2>
+    <h2>Cactus Cafe</h2>
     <p id="pw-msg">Scrivi la password.</p>
     <input type="password" id="pw1" autocomplete="current-password" aria-label="Password">
     <input type="password" id="pw2" autocomplete="new-password" aria-label="Ripeti la password" hidden>
@@ -889,8 +889,9 @@ function speseMese(m){
 }
 let G = {};          // giorni: { 'AAAA-MM-GG': { incasso1, mattina, incasso2, note } }
 let me = null, backend = null;
-let view = ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','domande','brioche'].includes(ssGet('bar-vista')) ? ssGet('bar-vista') : 'home';
-let month = ssGet('bar-mese') || TODAY().slice(0, 7);   // 'AAAA-MM'
+// All'apertura dell'app si parte sempre dalla Home (scelta dell'utente).
+let view = 'home';
+let month = TODAY().slice(0, 7);   // 'AAAA-MM' (all'apertura sempre il mese in corso)
 
 const monthDays = m => { const [y, mo] = m.split('-').map(Number); const n = new Date(y, mo, 0).getDate(); return Array.from({ length: n }, (_, i) => `${m}-${pad(i+1)}`); };
 const shiftMonth = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return iso(d).slice(0, 7); };
@@ -3018,7 +3019,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v39';
+const APP_VER = 'bar-v40';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
@@ -3029,7 +3030,14 @@ async function controllaAggiornamento(){
     if(v && v !== APP_VER && !document.querySelector('dialog[open]')) location.reload();
   }catch(e){}
 }
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') controllaAggiornamento(); });
+// Se l'app resta in sottofondo più di 15 minuti, quando la riapri torna alla Home (come un'apertura nuova).
+let nascostaDa = 0;
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'hidden'){ nascostaDa = Date.now(); return; }
+  if(nascostaDa && Date.now() - nascostaDa > 15 * 60e3 && view !== 'home' && !document.querySelector('dialog[open]')){ rsOpen = false; calLevel = 'm'; month = TODAY().slice(0, 7); setView('home'); }
+  nascostaDa = 0;
+  controllaAggiornamento();
+});
 addEventListener('pageshow', () => controllaAggiornamento());
 </script>
 </body>

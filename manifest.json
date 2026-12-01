@@ -1,6 +1,6 @@
 {
-  "name": "Gestionale Bar",
-  "short_name": "Gestionale",
+  "name": "Cactus Cafe",
+  "short_name": "Cactus Cafe",
   "description": "Incassi giornalieri del bar: Incasso1, Incasso2, parziale mattina, note e riepilogo mensile.",
   "start_url": "./",
   "scope": "./",
