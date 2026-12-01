@@ -1,7 +1,8 @@
 // Cache dei file dell'app: dopo la prima apertura si apre anche senza internet.
 // Quando modifichi i file cambia la versione qui sotto, così il telefono scarica l'aggiornamento.
-const CACHE = 'bar-v45';
-const FILES = ['./', 'index.html', 'firebase-config.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'bar-v46';
+const FILES = ['./', 'index.html', 'firebase-config.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
+  'brioche/', 'vini/', 'catalogo/', 'catalogo/bolla-config.js'];
 const RUNTIME = 'bar-lib-v1';
 
 self.addEventListener('install', e => {
@@ -31,12 +32,14 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
-  // Pagina: prima la rete (così vedi subito gli aggiornamenti), se manca internet la copia salvata.
+  // Pagine (gestionale e sezioni brioche/, vini/, catalogo/): prima la rete (così vedi subito gli aggiornamenti),
+  // se manca internet la copia salvata. Ogni pagina ha la sua copia, salvata senza i parametri (?prova).
   if (req.mode === 'navigate') {
+    const chiave = url.origin + url.pathname.replace(/index\.html$/, '');
     e.respondWith(fetch(req).then(res => {
-      const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy));
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(chiave, copy)); }
       return res;
-    }).catch(() => caches.match('index.html')));
+    }).catch(() => caches.match(chiave).then(hit => hit || caches.match('./'))));
     return;
   }
   e.respondWith(caches.match(req).then(hit => hit || fetch(req)));

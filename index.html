@@ -1450,22 +1450,22 @@ $('barraSalva').onclick = async () => {
   catch(er){ $('barraErr').textContent = 'Non riuscito: ' + (er.message || 'riprova'); $('barraErr').hidden = false; }
 };
 
-/* ---------- Altre app dentro il gestionale: Brioche, Carta dei vini, Catalogo prodotti ----------
-   Sono sullo stesso sito (jaccodo.github.io) e usano lo stesso Firebase: dentro la cornice si è già entrati
-   con lo stesso account. Ogni cornice si crea alla prima apertura e poi resta (non si ricarica cambiando sezione). */
+/* ---------- Sezioni Brioche, Carta dei vini, Catalogo prodotti ----------
+   Fanno parte del gestionale: il loro codice è nelle cartelle brioche/, vini/ e catalogo/ di questo sito e i dati
+   nelle collezioni bar_brioche_giorni, bar_vini (+ bar_vini_impostazioni) e bar_catalogo. Si aprono in una cornice
+   con lo stesso accesso del gestionale; ogni cornice si crea alla prima apertura e poi resta. */
 const ESTERNE = {
-  brioche: { dir: 'brioche', titolo: 'App Brioche', prova: true },
-  vini: { dir: 'carta-vini', titolo: 'Carta dei vini' },
-  catalogo: { dir: 'catalogo-prodotti', titolo: 'Catalogo prodotti' },
+  brioche: { dir: 'brioche', titolo: 'Brioche', prova: true },
+  vini: { dir: 'vini', titolo: 'Carta dei vini', prova: true },
+  catalogo: { dir: 'catalogo', titolo: 'Catalogo prodotti' },
 };
 const cornici = {};
 function renderEsterna(v){
   if(!cornici[v]){
-    const a = ESTERNE[v], base = location.hostname.endsWith('github.io') ? `/${a.dir}/` : `https://jaccodo.github.io/${a.dir}/`;
+    const a = ESTERNE[v];
     const f = cornici[v] = document.createElement('iframe');
     f.className = 'app-frame'; f.title = a.titolo;
-    // ?dentro: l'app nasconde la sua intestazione, qui c'è già quella del Cactus Cafe.
-    f.src = base + '?dentro' + (DEMO && a.prova ? '&prova' : '');
+    f.src = a.dir + '/' + (DEMO && a.prova ? '?prova' : '');
     $('v-' + v).append(f);
   }
   altezzaCornice(); requestAnimationFrame(altezzaCornice);
@@ -2694,7 +2694,7 @@ async function startFirebase(){
     ]);
     const app = initializeApp(firebaseConfig);
     const auth = A.getAuth(app);
-    const db = S.initializeFirestore(app, { localCache: S.persistentLocalCache() });
+    const db = S.initializeFirestore(app, { localCache: S.persistentLocalCache({ tabManager: S.persistentMultipleTabManager() }) });
     const col = S.collection(db, 'bar_giorni');
     const spCol = S.collection(db, 'bar_spese');
     const tipiDoc = S.doc(db, 'bar_impostazioni', 'tipologie');
@@ -2827,7 +2827,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v45';
+const APP_VER = 'bar-v46';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

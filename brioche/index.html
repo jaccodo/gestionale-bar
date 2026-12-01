@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brioche</title>
+<meta name="theme-color" content="#2a1d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brioche">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+/* Brioche: ogni giorno quante brioche arrivano da ogni pasticcere (Dolci Tentazioni, Edicolè in bolla e totali,
+   Congelato, Ricotte, Mignon) + note. Schede Giorni (tabella, zoom mese → anno → anni), Riepilogo e Statistiche. */
+:root{
+  --bg:#f7f4ef; --surface:#ffffff; --fg:#22190f; --muted:#6b6053; --line:#e8e1d6; --soft:#f1ece4; --zebra:#faf7f2;
+  --band:#2a1d12; --band-fg:#fbf5ec; --band-muted:#c2b19c;
+  --accent:#2a1d12; --on-accent:#ffffff;
+  --v1:#b5651d; --v2:#2f63b6; --v3:#7fa3dd; --v4:#a8437f; --v5:#2f7d5b; --v6:#8a6a00;
+  --hol:#c62828; --good:#188046; --bad:#c62828; --warn:#8a5a00; --warn-soft:#fdf0d3; --note:#b98100;
+  --f-display:"Fraunces", Georgia, serif;
+  --f-body:"Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#110e0a; --surface:#1b1712; --fg:#f1ebe2; --muted:#a89c8c; --line:#2f2920; --soft:#241f18; --zebra:#211c16;
+  --band:#1a140e; --band-fg:#fbf5ec; --band-muted:#a8977f;
+  --accent:#f1ebe2; --on-accent:#16120d;
+  --v1:#e8964f; --v2:#79a4e6; --v3:#b5ccf2; --v4:#e07fb8; --v5:#5fbf8f; --v6:#e0bd4f;
+  --hol:#f07070; --good:#43b97a; --bad:#f07070; --warn:#f0c15f; --warn-soft:#382a10; --note:#f0c15f; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--band)}
+button,input,textarea{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--band);color:var(--band-fg);box-shadow:0 6px 18px -12px rgba(0,0,0,.55)}
+header .wrap{padding-block:14px 0;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-family:var(--f-display);font-weight:700;font-size:1.45rem;margin:0}
+.acct{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:var(--band-fg);font-weight:700;cursor:pointer}
+.tabs{display:flex;gap:2px;margin-inline:-4px;overflow-x:auto;scrollbar-width:none}
+.tab{flex:none;border:0;background:transparent;color:var(--band-muted);font-weight:600;font-size:.92rem;padding:10px 12px 12px;cursor:pointer;border-bottom:3px solid transparent}
+.tab[aria-selected="true"]{color:var(--band-fg);border-bottom-color:var(--band-fg)}
+main .wrap{padding-block:14px 60px}
+.banner{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:.85rem;background:var(--warn-soft);color:var(--warn)}
+.menu{position:absolute;right:14px;top:56px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:220px;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);z-index:8}
+.menu p{margin:6px 10px;font-size:.8rem;color:var(--muted);word-break:break-all}
+.menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px;border-radius:8px;cursor:pointer;font-weight:600}
+.menu button:hover{background:var(--soft)}
+
+/* barra del periodo */
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.monthbar h2{font-family:var(--f-display);font-weight:600;font-size:1.25rem;margin:0;white-space:nowrap}
+.mlbl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;margin-left:-6px;border-radius:10px;text-transform:capitalize}
+.mlbl.zoom::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px)}
+.mlbl:hover{background:var(--soft)}
+.mlbl:focus-visible{outline:2px solid var(--accent)}
+.nav{display:flex;gap:6px}
+.icon-btn,.txt-btn{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;display:grid;place-items:center;font-weight:600}
+.icon-btn{width:38px;font-size:1.1rem}
+.txt-btn{padding:0 12px;font-size:.88rem}
+.hint{font-size:.75rem;color:var(--muted);margin:8px 2px 0}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+/* Pallino come nel Gestionale Bar (stesso colore delle Spese / attività 2) */
+.p2{white-space:nowrap}
+.p2::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c0562f;margin-right:5px;vertical-align:1px}
+@media (prefers-color-scheme: dark){.p2::before{background:#ec8a62}}
+
+/* tabella tipo Excel */
+.sheetwrap{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+table.xl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.9rem;table-layout:fixed}
+.xl col.c-day{width:84px}
+.xl col.c-past{width:28%}
+.sm-only{display:none}
+@media (max-width:560px){.sm-only{display:inline}}
+.xl th,.xl td{padding:9px 8px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--line)}
+.xl th + th,.xl td + td{border-left:1px solid var(--line)}
+.xl th:first-child,.xl td:first-child{text-align:left}
+.xl thead th{background:var(--soft);font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);padding-block:8px;white-space:normal;line-height:1.15;vertical-align:bottom}
+.xl thead th .dot{width:7px;height:7px;margin-right:4px;vertical-align:1px}
+.xl .sm{display:none}
+@media (max-width:560px){.xl .sm{display:inline}}
+.xl thead th.grp{text-align:center;border-bottom:1px solid var(--line);padding-block:6px 4px}
+.xl tbody tr{cursor:pointer}
+.xl tbody tr:hover td{background:var(--soft)}
+.xl tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.xl tbody tr.we td.day{color:var(--v1)}
+.xl tbody td.day.hol{color:var(--hol)}
+.xl tbody tr.today td{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.xl tbody tr.today td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.xl td.day b{font-weight:700}
+.xl td.day small{color:var(--muted);font-size:.7rem;text-transform:uppercase;margin-left:4px}
+.xl td.day .nt{color:var(--note);font-size:.75rem;margin-left:3px}
+/* Righe alternate (bassa priorità: oggi e passaggio del dito restano visibili) */
+.xl tbody tr:where(:nth-child(even)) td{background:var(--zebra)}
+/* Nota del giorno: "N" nell'angolo della cella Totale; al tocco si apre il riquadro col testo. */
+.xl td:has(> .nb){position:relative;overflow:visible}
+.nb{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:17px;height:17px;border-radius:5px;border:0;background:var(--note);color:#1b1408;font:inherit;font-size:.62rem;font-weight:800;line-height:1;cursor:pointer;padding:0}
+.nb::after{content:"";position:absolute;inset:-8px}
+.nota-pop{position:fixed;z-index:30;max-width:min(300px,calc(100vw - 24px));background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);font-size:.9rem;line-height:1.45}
+.nota-pop h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.nota-pop p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.nota-pop .act{display:flex;justify-content:flex-end;gap:12px;margin-top:10px}
+.nota-pop .act button{background:none;border:0;font:inherit;font-weight:700;color:var(--fg);cursor:pointer;padding:4px 2px}
+.xl td.tot{font-weight:700}
+.xl td.vuoto{color:var(--muted);opacity:.45}
+.xl tfoot td{background:var(--soft);font-weight:700;border-bottom:0}
+.xl tfoot tr.sub td{font-weight:600;font-size:.8rem;color:var(--muted)}
+.xl tfoot tr:first-child td{border-top:2px solid var(--line)}
+@media (max-width:560px){
+  table.xl{font-size:.78rem}
+  .xl col.c-day{width:58px}
+  .xl th,.xl td{padding:8px 4px}
+  .xl thead th{font-size:.58rem;letter-spacing:0}
+  .xl thead th .dot{display:none}
+  table.xl.yr{font-size:.66rem}
+  .xl.yr col.c-day{width:40px}
+  .xl.yr td{padding:8px 2px}
+  .xl.yr tfoot tr.sub td:first-child{font-size:0}
+  .xl.yr tfoot tr.sub td:first-child::after{content:'Media';font-size:.6rem}
+  .xl .mob-no{display:none}
+  .xl col.c-past{width:34%}
+  .xl .lg{display:none}
+  .xl td.day small{display:block;margin:0;font-size:.6rem}
+}
+
+/* riquadri */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+@media (max-width:480px){.cards{grid-template-columns:1fr 1fr}.cards .card.tot{grid-column:1/-1}.card .big{font-size:1.5rem}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{margin:0 0 6px;font-size:.82rem;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:7px}
+.card .big{font-family:var(--f-display);font-size:1.9rem;font-weight:700;line-height:1.1}
+.card .sub{font-size:.8rem;color:var(--muted);margin-top:4px}
+.card .sub b{color:var(--fg)}
+.card.tot{background:var(--band);color:var(--band-fg);border-color:var(--band)}
+.card.tot h3,.card.tot .sub{color:var(--band-muted)}
+.card.tot .sub b{color:var(--band-fg)}
+.split{display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:10px;background:var(--soft)}
+.split i{display:block;height:100%}
+.sec{font-family:var(--f-display);font-size:1.1rem;font-weight:600;margin:22px 2px 10px}
+.up{color:var(--good)} .down{color:var(--bad)}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar-r{display:grid;grid-template-columns:120px 1fr 70px;align-items:center;gap:10px;font-size:.85rem}
+.bar-r .tr{height:14px;border-radius:4px;background:var(--soft);overflow:hidden;display:flex}
+.bar-r .tr i{display:block;height:100%}
+.bar-r .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+@media (max-width:480px){.bar-r{grid-template-columns:86px 1fr 56px;font-size:.78rem}}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:var(--f-body);fill:var(--muted);font-size:12px}
+.chart text.val{fill:var(--fg);font-weight:700}
+@media (max-width:560px){.chart text.val{font-size:13px}}
+@media (max-width:560px){.chart text{font-size:20px}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--muted);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.empty{padding:30px 16px;text-align:center;color:var(--muted)}
+
+/* foglio del giorno */
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;margin:0}
+dialog::backdrop{background:rgba(10,8,5,.5)}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;background:var(--surface);color:var(--fg);border-radius:20px 20px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom,0px));max-height:94vh;overflow:auto;box-shadow:0 -10px 40px -10px rgba(0,0,0,.4)}
+@media (min-width:620px){.sheet{top:50%;bottom:auto;transform:translateY(-50%);border-radius:20px}}
+.sh-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.sheet h2{font-family:var(--f-display);font-size:1.3rem;margin:0;text-transform:capitalize}
+.sheet h2 small{display:block;font-family:var(--f-body);font-size:.75rem;color:var(--hol);text-transform:none;font-weight:600}
+.grp-l{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:12px 0 4px}
+.qrow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.qrow label{display:flex;align-items:center;gap:8px;font-weight:600}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:1.25rem;font-weight:700;cursor:pointer}
+.step input{width:64px;height:40px;text-align:center;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:1.1rem;font-weight:700;font-variant-numeric:tabular-nums}
+.step input:focus,.sheet textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.fb{font-size:.8rem;color:var(--muted);text-align:right;padding:4px 0 0}
+.fb.err{color:var(--bad);font-weight:700}
+.daytot{display:flex;justify-content:space-between;font-weight:700;padding:10px 0 2px}
+.sheet textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface);resize:vertical}
+.actions{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px}
+.actions .r{display:flex;gap:8px}
+.btn{height:44px;border-radius:12px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);font-weight:700;padding:0 18px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--bad);border-color:transparent;padding:0 6px}
+
+.gate{position:fixed;inset:0;z-index:30;background:var(--band);color:var(--band-fg);display:grid;place-items:center;padding:24px;text-align:center}
+.gate > div{max-width:380px}
+.gate h2{font-family:var(--f-display);font-size:1.7rem;margin:0 0 8px}
+.gate p{color:var(--band-muted)}
+.gate .btn{background:var(--band-fg);color:var(--band);border-color:var(--band-fg)}
+.gate .err{color:#ff9d9d;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--band);color:var(--band-fg);padding:10px 16px;border-radius:12px;z-index:40;font-weight:600;font-size:.9rem;max-width:90vw}
+.offline{position:fixed;left:0;right:0;bottom:0;background:var(--warn-soft);color:var(--warn);text-align:center;font-size:.8rem;padding:6px;z-index:20}
+/* Aperta dentro il gestionale Cactus Cafe: niente titolo dell'app (c'è quello del gestionale), restano le schede */
+.dentro header .top{display:none}
+/* Dentro il gestionale Cactus Cafe (?dentro): stessi colori di testata del gestionale e nessuna schermata
+   d'apertura col nome dell'app, così sembra una sezione del gestionale e non un'altra app. */
+:root.dentro{--band:#1c2230;--band-fg:#f3f5f9;--band-muted:#9aa3b5}
+@media (prefers-color-scheme: dark){:root.dentro{--band:#161a22;--band-fg:#eef1f6;--band-muted:#8e97a8}}
+.dentro .gate,.dentro #gate{background:var(--bg);color:var(--muted)}
+.dentro .gate h2,.dentro .gate-card h1{display:none}
+.dentro body::before{background:var(--bg)}
+</style>
+<script>
+/* Sezione del gestionale Cactus Cafe: si apre solo dentro il gestionale (aperta da sola rimanda lì). */
+document.documentElement.classList.add('dentro');
+if(window.top === window.self) location.replace('../' + (location.search.includes('prova') ? '?prova' : ''));
+</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Brioche</h1>
+      <button class="acct" id="acct" type="button" aria-label="Account">?</button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="giorni" aria-selected="true">Giorni</button>
+      <button class="tab" role="tab" data-tab="riepilogo" aria-selected="false">Riepilogo</button>
+      <button class="tab" role="tab" data-tab="stat" aria-selected="false">Statistiche</button>
+    </nav>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <p id="menuEmail"></p>
+    <button type="button" id="logoutBtn">Esci</button>
+  </div>
+</header>
+
+<main><div class="wrap">
+  <div id="notice"></div>
+  <div class="monthbar">
+    <h2><button class="mlbl zoom" id="plbl" type="button" title="Tocca per vedere l'anno"></button></h2>
+    <div class="nav">
+      <button class="txt-btn" id="oggi" type="button">Oggi</button>
+      <button class="icon-btn" id="prev" type="button" aria-label="Precedente">‹</button>
+      <button class="icon-btn" id="next" type="button" aria-label="Successivo">›</button>
+    </div>
+  </div>
+  <div id="view"></div>
+</div></main>
+
+<dialog id="dlg">
+  <form class="sheet" id="dayForm" method="dialog" novalidate>
+    <div class="sh-top">
+      <button class="icon-btn" type="button" id="dPrev" aria-label="Giorno prima">‹</button>
+      <h2 id="dTitle"></h2>
+      <button class="icon-btn" type="button" id="dNext" aria-label="Giorno dopo">›</button>
+    </div>
+    <div id="dFields"></div>
+    <div class="daytot"><span>Totale del giorno</span><span class="num" id="dTot">0</span></div>
+    <div class="grp-l">Note</div>
+    <textarea id="dNote" placeholder="Es. brioche arrivate in ritardo, 5 rovinate, ordine cambiato…"></textarea>
+    <div class="actions">
+      <button class="btn danger" type="button" id="dDel">Svuota giorno</button>
+      <div class="r">
+        <button class="btn ghost" type="button" id="dCancel">Annulla</button>
+        <button class="btn" type="submit" id="dSave">Salva</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div class="gate" id="gate">
+  <div id="gate-loading"><h2>Brioche</h2><p id="gate-loading-msg">Apro l'app…</p></div>
+  <div id="gate-login" hidden>
+    <h2>Brioche</h2>
+    <p>Accedi con il tuo account Google per segnare le brioche di ogni giorno.</p>
+    <button class="btn" id="loginBtn" type="button">Accedi con Google</button>
+    <p class="err" id="gate-login-err" hidden></p>
+  </div>
+  <div id="gate-denied" hidden>
+    <h2>Accesso non abilitato</h2>
+    <p>L'account <b id="gate-email"></b> non è tra quelli abilitati. Entra con un altro account.</p>
+    <button class="btn" id="switchBtn" type="button">Usa un altro account</button>
+  </div>
+  <div id="gate-error" hidden>
+    <h2>Qualcosa non va</h2>
+    <p id="gate-error-msg">L'app non è raggiungibile.</p>
+    <button class="btn" type="button" onclick="location.reload()">Riprova</button>
+  </div>
+</div>
+
+<div class="offline" id="offline" hidden>Sei senza internet: quello che vedi potrebbe non essere aggiornato.</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+/* ---------- utilità ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, (m||1)-1, d||1); };
+const TODAY = () => iso(new Date());
+const fMonth = new Intl.DateTimeFormat('it-IT', { month:'long', year:'numeric' });
+const fMs = new Intl.DateTimeFormat('it-IT', { month:'short' });
+const fML = new Intl.DateTimeFormat('it-IT', { month:'long' });
+const fLong = new Intl.DateTimeFormat('it-IT', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+const fWd = new Intl.DateTimeFormat('it-IT', { weekday:'short' });
+const fN = new Intl.NumberFormat('it-IT', { maximumFractionDigits:0, useGrouping:'always' });
+const fN1 = new Intl.NumberFormat('it-IT', { maximumFractionDigits:1, minimumFractionDigits:1, useGrouping:'always' });
+const n0 = n => fN.format(n || 0);
+const n1 = n => fN1.format(n || 0);
+const pct = (a, t) => t > 0 ? fN1.format(a / t * 100) + '%' : '–';
+const cap = s => s.replace(/^./, c => c.toUpperCase());
+const shiftMonth = (m, k) => { const d = parse(m + '-01'); d.setMonth(d.getMonth() + k); return iso(d).slice(0, 7); };
+const daysIn = m => new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate();
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3500); }
+const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
+
+/* ---------- voci e pasticceri ----------
+   Ogni giorno si segna il numero di pezzi per voce. Edicolè ha due voci: quante in bolla e quante in totale (il totale di Edicolè è "Totali"; se manca, vale la bolla).
+   Congelato usa il campo 'du' (prima si chiamava Dulca).
+   Per aggiungere un pasticcere o una voce basta aggiungerli qui (l'id è il nome del campo nel database). */
+const VOCI = [
+  { id:'dt', nome:'Dolci Tentazioni', corto:'D. Tent.', mini:'D.T.', col:'var(--v1)', p:'dt', p2:true },
+  { id:'cb', nome:'Bolla',  corto:'Edicolè bolla', mini:'Bolla',  col:'var(--v3)', p:'cole' },
+  { id:'ct', nome:'Totali', corto:'Edicolè totali', mini:'Totali', col:'var(--v2)', p:'cole' },
+  { id:'du', nome:'Congelato', corto:'Congelato', mini:'Cong.', col:'var(--v4)', p:'du' },
+  { id:'ri', nome:'Ricotte', corto:'Ricotte', mini:'Ric.', col:'var(--v5)', p:'ri' },
+  { id:'mi', nome:'Mignon',  corto:'Mignon', mini:'Mign.',  col:'var(--v6)', p:'mi' },
+];
+const PAST = [
+  { id:'dt', nome:'Dolci Tentazioni', mini:'D.T.', col:'var(--v1)', voci:['dt'], p2:true },
+  { id:'cole', nome:'Edicolè', mini:'Edic.', col:'var(--v2)', voci:['cb','ct'] },
+  { id:'du', nome:'Congelato', mini:'Cong.', col:'var(--v4)', voci:['du'] },
+  { id:'ri', nome:'Ricotte', mini:'Ric.', col:'var(--v5)', voci:['ri'] },
+  { id:'mi', nome:'Mignon', mini:'Mign.', col:'var(--v6)', voci:['mi'] },
+];
+
+/* Festività (come nelle altre app): Pasqua calcolata, San Francesco dal 2026. */
+const HOL = {};
+function festivita(y){
+  if(HOL[y]) return HOL[y];
+  const a = y % 19, b = Math.floor(y/100), c = y % 100, d = Math.floor(b/4), e = b % 4, f = Math.floor((b+8)/25), g = Math.floor((b-f+1)/3);
+  const h = (19*a + b - d - g + 15) % 30, i = Math.floor(c/4), k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 22*l)/451);
+  const pm = Math.floor((h + l - 7*m + 114)/31), pd = ((h + l - 7*m + 114) % 31) + 1;
+  const pasqua = iso(new Date(y, pm - 1, pd)), lun = iso(new Date(y, pm - 1, pd + 1));
+  const map = { [`${y}-01-01`]:'Capodanno', [`${y}-01-06`]:'Epifania', [pasqua]:'Pasqua', [lun]:'Pasquetta', [`${y}-04-25`]:'Liberazione',
+    [`${y}-05-01`]:'Festa del Lavoro', [`${y}-06-02`]:'Festa della Repubblica', [`${y}-08-15`]:'Ferragosto', [`${y}-11-01`]:'Ognissanti',
+    [`${y}-12-08`]:'Immacolata', [`${y}-12-25`]:'Natale', [`${y}-12-26`]:'Santo Stefano' };
+  if(y >= 2026) map[`${y}-10-04`] = 'San Francesco';
+  return HOL[y] = map;
+}
+const festa = d => festivita(+d.slice(0, 4))[d] || '';
+
+/* ---------- stato ---------- */
+// G: { 'AAAA-MM-GG': { dt, cb, cf, du, ri, mi, note } } (numeri interi, campo assente = non segnato)
+let G = {}, me = null, backend = null;
+let tab = 'giorni', lvl = 'm', cur = TODAY().slice(0, 7), cy = +cur.slice(0, 4);
+const DEMO = new URLSearchParams(location.search).has('prova');
+
+const val = (r, v) => Number(r?.[v]) || 0;
+const pieno = (r, k) => r && r[k] != null && r[k] !== '';
+// Pezzi di un pasticcere in un giorno. Edicolè: i "Totali" (se mancano, la bolla).
+const pastR = (r, p) => p.id === 'cole' ? (pieno(r, 'ct') ? val(r, 'ct') : val(r, 'cb')) : val(r, p.voci[0]);
+const totR = r => PAST.reduce((s, p) => s + pastR(r, p), 0);
+const pastObj = r => Object.fromEntries(PAST.map(p => [p.id, pastR(r, p)]));
+const segnato = r => r && (VOCI.some(v => r[v.id] != null && r[v.id] !== '') );
+// Media di un pasticcere: sui giorni in cui ha consegnato (più di 0).
+const mediaP = (s, id) => s.gp[id] ? s.p[id] / s.gp[id] : 0;
+const giorniDi = pref => Object.keys(G).filter(d => d.startsWith(pref)).sort();
+
+/* Somme di un periodo (prefisso 'AAAA' o 'AAAA-MM', '' = tutto). */
+function stats(pref){
+  const o = { v: {}, giorni: 0, tot: 0, note: 0, max: null, perWd: Array.from({ length: 7 }, () => ({ n: 0, p: {} })), p: {}, gv: {}, gp: {} };
+  PAST.forEach(p => { o.p[p.id] = 0; o.gp[p.id] = 0; });
+  VOCI.forEach(v => o.gv[v.id] = 0);
+  VOCI.forEach(v => o.v[v.id] = 0);
+  for(const d of giorniDi(pref)){
+    const r = G[d];
+    if(r.note) o.note++;
+    if(!segnato(r)) continue;
+    o.giorni++;
+    const t = totR(r); o.tot += t;
+    if(!o.max || t > o.max.t) o.max = { d, t };
+    const w = o.perWd[(parse(d).getDay() + 6) % 7]; w.n++;
+    VOCI.forEach(v => { o.v[v.id] += val(r, v.id); if(val(r, v.id) > 0) o.gv[v.id]++; });
+    PAST.forEach(p => { const x = pastR(r, p); o.p[p.id] += x; w.p[p.id] = (w.p[p.id] || 0) + x; if(x > 0) o.gp[p.id]++; });
+  }
+  return o;
+}
+
+/* ---------- periodo e zoom (mese → anno → anni, come Google Calendar) ---------- */
+function etichetta(){
+  if(lvl === 'm') return fMonth.format(parse(cur + '-01'));
+  if(lvl === 'y') return String(cy);
+  const anni = anniDati(); return anni.length > 1 ? `${anni[0]} – ${anni[anni.length - 1]}` : 'Tutti gli anni';
+}
+function anniDati(){
+  const s = new Set(Object.keys(G).map(d => +d.slice(0, 4))); s.add(+TODAY().slice(0, 4)); s.add(cy);
+  return [...s].sort();
+}
+const zoomOut = () => { if(lvl === 'm'){ lvl = 'y'; cy = +cur.slice(0, 4); } else if(lvl === 'y') lvl = 'yy'; render(); };
+const zoomIn = () => { if(lvl === 'yy') lvl = 'y'; else if(lvl === 'y'){ lvl = 'm'; if(+cur.slice(0, 4) !== cy) cur = `${cy}-${pad(new Date().getMonth() + 1)}`; } render(); };
+function sposta(k){
+  if(lvl === 'm') cur = shiftMonth(cur, k);
+  else if(lvl === 'y') cy += k;
+  else return;
+  render();
+}
+$('plbl').onclick = () => lvl === 'yy' ? zoomIn() : zoomOut();
+$('prev').onclick = () => sposta(-1);
+$('next').onclick = () => sposta(1);
+$('oggi').onclick = () => { lvl = 'm'; cur = TODAY().slice(0, 7); cy = +cur.slice(0, 4); render(); };
+// Ctrl + rotella sul PC; pizzico con due dita; scorrimento laterale per cambiare periodo.
+addEventListener('wheel', e => { if(!e.ctrlKey || document.querySelector('dialog[open]')) return; e.preventDefault(); e.deltaY > 0 ? zoomOut() : zoomIn(); }, { passive:false });
+{
+  let d0 = 0, x0 = null, y0 = null, fatto = false;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const main = document.querySelector('main');
+  main.addEventListener('touchstart', e => {
+    fatto = false;
+    if(e.touches.length === 2){ d0 = dist(e.touches); x0 = null; }
+    else if(e.touches.length === 1){ x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }
+  }, { passive:true });
+  main.addEventListener('touchmove', e => {
+    if(e.touches.length === 2 && d0 && !fatto){
+      const r = dist(e.touches) / d0;
+      if(r < .75){ fatto = true; zoomOut(); } else if(r > 1.33){ fatto = true; zoomIn(); }
+    }
+  }, { passive:true });
+  main.addEventListener('touchend', e => {
+    if(x0 != null && !fatto && e.changedTouches.length === 1 && !e.target.closest('.sheetwrap')){
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if(Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) sposta(dx < 0 ? 1 : -1);
+    }
+    if(!e.touches.length){ d0 = 0; x0 = null; }
+  });
+}
+
+/* ---------- schede ---------- */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  render();
+});
+
+let notaPop = null;
+function chiudiNota(){ notaPop?.remove(); notaPop = null; }
+function apriNota(btn){
+  chiudiNota();
+  const d = btn.dataset.nota, testo = (G[d]?.note || '').trim(); if(!testo) return;
+  notaPop = document.createElement('div');
+  notaPop.className = 'nota-pop'; notaPop.setAttribute('role', 'dialog'); notaPop.setAttribute('aria-label', 'Nota del giorno');
+  notaPop.innerHTML = `<h4>Nota · ${esc(fLong.format(parse(d)))}</h4><p>${esc(testo)}</p><div class="act"><button type="button" data-np="mod">Modifica</button><button type="button" data-np="chiudi">Chiudi</button></div>`;
+  document.body.append(notaPop);
+  const r = btn.getBoundingClientRect(), w = notaPop.offsetWidth, h = notaPop.offsetHeight;
+  const x = Math.min(innerWidth - w - 12, Math.max(12, r.right - w)); let y = r.bottom + 6;
+  if(y + h > innerHeight - 20) y = Math.max(12, r.top - h - 6);
+  notaPop.style.left = x + 'px'; notaPop.style.top = y + 'px';
+  notaPop.addEventListener('click', e => { const a = e.target.closest('[data-np]'); if(!a) return; chiudiNota(); if(a.dataset.np === 'mod') apri(d); });
+}
+document.addEventListener('click', e => { if(notaPop && !notaPop.contains(e.target) && !e.target.closest('.nb')) chiudiNota(); });
+addEventListener('scroll', chiudiNota, { passive: true });
+
+function render(){
+  if(!me) return;
+  const p = $('plbl');
+  p.textContent = etichetta();
+  p.title = lvl === 'm' ? "Tocca per vedere l'anno" : lvl === 'y' ? 'Tocca per vedere tutti gli anni' : "Tocca per tornare all'anno";
+  $('prev').disabled = $('next').disabled = lvl === 'yy';
+  $('prev').style.visibility = $('next').style.visibility = lvl === 'yy' ? 'hidden' : '';
+  const pref = lvl === 'm' ? cur : lvl === 'y' ? String(cy) : '';
+  $('view').innerHTML = tab === 'giorni' ? vGiorni() : tab === 'riepilogo' ? vRiepilogo(pref) : vStat(pref);
+  chiudiNota();
+  $('view').querySelectorAll('[data-day]').forEach(tr => {
+    tr.onclick = e => { const n = e.target.closest('.nb'); if(n){ e.stopPropagation(); return apriNota(n); } apri(tr.dataset.day); };
+    tr.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); apri(tr.dataset.day); } };
+  });
+  $('view').querySelectorAll('[data-month]').forEach(tr => tr.onclick = () => { cur = tr.dataset.month; cy = +cur.slice(0, 4); lvl = 'm'; render(); });
+  $('view').querySelectorAll('[data-year]').forEach(tr => tr.onclick = () => { cy = +tr.dataset.year; lvl = 'y'; render(); });
+}
+
+const lbl = (l, s) => `<span class="lg">${esc(l)}</span><span class="sm">${esc(s)}</span>`;
+// Etichetta col pallino per le voci segnate p2 (Dolci Tentazioni).
+const P2 = (x, html) => x.p2 ? `<span class="p2">${html}</span>` : html;
+/* Intestazione della tabella: Edicolè raggruppa bolla e totali. */
+function testa(prima){
+  const cols = `<colgroup><col class="c-day">${VOCI.map(() => '<col>').join('')}<col></colgroup>`;
+  const r1 = `<tr><th rowspan="2">${prima}</th>${VOCI.map(v => v.p === 'cole'
+    ? (v.id === 'cb' ? `<th colspan="2" class="grp"><span class="dot" style="background:var(--v2)"></span>Edicolè</th>` : '')
+    : `<th rowspan="2"><span class="dot" style="background:${v.col}"></span>${P2(v, lbl(v.corto, v.mini))}</th>`).join('')}<th rowspan="2">${lbl('Totale', 'Tot.')}</th></tr>`;
+  const r2 = `<tr>${VOCI.filter(v => v.p === 'cole').map(v => `<th>${v.id === 'cb' ? 'Bolla' : 'Totali'}</th>`).join('')}</tr>`;
+  return `${cols}<thead>${r1}${r2}</thead>`;
+}
+const cella = n => n ? `<td>${n0(n)}</td>` : '<td class="vuoto">–</td>';
+function piede(s, etMedia){
+  const med = VOCI.map(v => { const t = v.id === 'ct' ? s.p.cole : s.v[v.id], n = v.id === 'ct' ? s.gp.cole : s.gv[v.id]; return `<td>${n ? n1(t / n) : '–'}</td>`; }).join('');
+  return `<tfoot><tr><td>Totale</td>${VOCI.map(v => `<td>${n0(v.id === 'ct' ? s.p.cole : s.v[v.id])}</td>`).join('')}<td>${n0(s.tot)}</td></tr>
+    <tr class="sub"><td>${etMedia}</td>${med}<td>${s.giorni ? n1(s.tot / s.giorni) : '–'}</td></tr></tfoot>`;
+}
+
+function vGiorni(){
+  if(lvl === 'm'){
+    const n = daysIn(cur), oggi = TODAY();
+    let rows = '';
+    for(let i = 1; i <= n; i++){
+      const d = `${cur}-${pad(i)}`, r = G[d], dt = parse(d), we = dt.getDay() === 0, hol = festa(d);
+      rows += `<tr tabindex="0" data-day="${d}" class="${we ? 'we' : ''} ${d === oggi ? 'today' : ''}">
+        <td class="day ${hol ? 'hol' : ''}" title="${esc(hol)}"><b>${i}</b><small>${fWd.format(dt).replace('.', '')}</small></td>
+        ${VOCI.map(v => cella(val(r, v.id))).join('')}
+        ${(() => { const nb = r?.note ? `<button type="button" class="nb" data-nota="${d}" aria-label="Leggi la nota del giorno">N</button>` : ''; return segnato(r) ? `<td class="tot">${nb}${n0(totR(r))}</td>` : `<td class="vuoto">${nb}–</td>`; })()}</tr>`;
+    }
+    return `<div class="sheetwrap"><table class="xl">${testa('Giorno')}<tbody>${rows}</tbody>${piede(stats(cur), 'Media al giorno')}</table></div>
+      <p class="hint">Tocca un giorno per segnare le brioche; <b>N</b> = c'è una nota, toccala per leggerla. Media di ogni colonna = sui giorni in cui ha consegnato; media del totale = sui giorni segnati. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
+  }
+  if(lvl === 'y'){
+    let rows = '';
+    for(let i = 1; i <= 12; i++){
+      const m = `${cy}-${pad(i)}`, s = stats(m);
+      rows += `<tr tabindex="0" data-month="${m}"><td class="day"><b>${cap(fMs.format(parse(m + '-01')).replace('.', ''))}</b></td>
+        ${VOCI.map(v => cella(s.v[v.id])).join('')}${s.giorni ? `<td class="tot">${n0(s.tot)}</td>` : '<td class="vuoto">–</td>'}</tr>`;
+    }
+    return `<div class="sheetwrap"><table class="xl yr">${testa('Mese')}<tbody>${rows}</tbody>${piede(stats(String(cy)), 'Media al giorno')}</table></div>
+      <p class="hint">Tocca un mese per aprirlo.</p>`;
+  }
+  const rows = anniDati().map(y => { const s = stats(String(y));
+    return `<tr tabindex="0" data-year="${y}"><td class="day"><b>${y}</b></td>${VOCI.map(v => cella(s.v[v.id])).join('')}${s.giorni ? `<td class="tot">${n0(s.tot)}</td>` : '<td class="vuoto">–</td>'}</tr>`; }).join('');
+  return `<div class="sheetwrap"><table class="xl yr">${testa('Anno')}<tbody>${rows}</tbody>${piede(stats(''), 'Media al giorno')}</table></div>
+    <p class="hint">Tocca un anno per aprirlo.</p>`;
+}
+
+/* Riquadri per pasticcere di un periodo. */
+function riquadri(s){
+  const card = p => {
+    const t = s.p[p.id];
+    let sub = `<b>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</b> al giorno (su ${s.gp[p.id]} consegne) · ${pct(t, s.tot)} del totale`;
+    if(p.id === 'cole') sub += `<br>In bolla <b>${n0(s.v.cb)}</b> · fuori bolla <b>${n0(Math.max(0, t - s.v.cb))}</b>`
+      + `<div class="split"><i style="width:${t ? Math.min(100, s.v.cb / t * 100) : 0}%;background:var(--v3)"></i><i style="width:${t ? Math.max(0, 100 - s.v.cb / t * 100) : 0}%;background:var(--v2)"></i></div>`;
+    return `<div class="card"><h3><span class="dot" style="background:${p.col}"></span>${P2(p, esc(p.nome))}</h3><div class="big num">${n0(t)}</div><div class="sub">${sub}</div></div>`;
+  };
+  return `<div class="cards"><div class="card tot"><h3>Totale brioche</h3><div class="big num">${n0(s.tot)}</div>
+    <div class="sub"><b>${s.giorni}</b> giorni segnati · <b>${s.giorni ? n1(s.tot / s.giorni) : '–'}</b> al giorno</div>
+    <div class="split">${PAST.map(p => `<i style="width:${s.tot ? s.p[p.id] / s.tot * 100 : 0}%;background:${p.col}"></i>`).join('')}</div></div>
+    ${PAST.map(card).join('')}</div>`;
+}
+/* Tabella dei totali per pasticcere: righe = mesi (o anni). */
+function tabPast(righe){
+  const head = `<colgroup><col class="c-day">${PAST.map(() => '<col>').join('')}<col></colgroup><thead><tr><th>${righe.t}</th>${PAST.map(p => `<th><span class="dot" style="background:${p.col}"></span>${P2(p, lbl(p.nome, p.mini))}</th>`).join('')}<th>${lbl('Totale', 'Tot.')}</th></tr></thead>`;
+  const body = righe.r.map(([lab, attr, s]) => `<tr tabindex="0" ${attr}><td class="day"><b>${lab}</b></td>${PAST.map(p => cella(s.p[p.id])).join('')}${s.giorni ? `<td class="tot">${n0(s.tot)}</td>` : '<td class="vuoto">–</td>'}</tr>`).join('');
+  const T = righe.T;
+  return `<div class="sheetwrap"><table class="xl yr">${head}<tbody>${body}</tbody><tfoot><tr><td>Totale</td>${PAST.map(p => `<td>${n0(T.p[p.id])}</td>`).join('')}<td>${n0(T.tot)}</td></tr>
+    <tr class="sub"><td>Media mese</td>${PAST.map(p => `<td>${righe.nm ? n0(T.p[p.id] / righe.nm) : '–'}</td>`).join('')}<td>${righe.nm ? n0(T.tot / righe.nm) : '–'}</td></tr></tfoot></table></div>`;
+}
+function vRiepilogo(pref){
+  const s = stats(pref);
+  let h = riquadri(s);
+  if(lvl === 'm'){
+    const y = cur.slice(0, 4);
+    const r = Array.from({ length: 12 }, (_, i) => { const m = `${y}-${pad(i + 1)}`; return [cap(fMs.format(parse(m + '-01')).replace('.', '')), `data-month="${m}"`, stats(m)]; });
+    h += `<div class="sec">Tutti i mesi del ${y}</div>` + tabPast({ t: 'Mese', r, T: stats(y), nm: r.filter(x => x[2].giorni).length });
+    const note = giorniDi(cur).filter(d => G[d].note);
+    if(note.length) h += `<div class="sec">Note del mese</div><div class="sheetwrap"><table class="xl"><colgroup><col class="c-day"><col></colgroup><tbody>${note.map(d => `<tr data-day="${d}"><td class="day"><b>${+d.slice(8)}</b><small>${fWd.format(parse(d)).replace('.', '')}</small></td><td style="text-align:left;white-space:normal">${esc(G[d].note)}</td></tr>`).join('')}</tbody></table></div>`;
+  } else if(lvl === 'y'){
+    const r = Array.from({ length: 12 }, (_, i) => { const m = `${cy}-${pad(i + 1)}`; return [cap(fMs.format(parse(m + '-01')).replace('.', '')), `data-month="${m}"`, stats(m)]; });
+    h += `<div class="sec">Mese per mese</div>` + tabPast({ t: 'Mese', r, T: s, nm: r.filter(x => x[2].giorni).length });
+  } else {
+    const r = anniDati().map(y => [String(y), `data-year="${y}"`, stats(String(y))]);
+    const nm = new Set(Object.keys(G).filter(d => segnato(G[d])).map(d => d.slice(0, 7))).size;
+    h += `<div class="sec">Anno per anno</div>` + tabPast({ t: 'Anno', r, T: s, nm });
+  }
+  return h;
+}
+
+/* ---------- statistiche ---------- */
+function confronto(a, b){
+  if(!b) return '<span class="sub">–</span>';
+  const d = (a - b) / b * 100;
+  return `<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'} ${fN1.format(Math.abs(d))}%</span>`;
+}
+function vStat(pref){
+  const s = stats(pref);
+  if(!s.giorni) return `<div class="empty">Nessun giorno segnato in questo periodo.</div>`;
+  // Periodo di confronto: mese prima / anno prima.
+  const prefPrima = lvl === 'm' ? shiftMonth(cur, -1) : lvl === 'y' ? String(cy - 1) : null;
+  let sp = prefPrima ? stats(prefPrima) : null;
+  if(sp && !sp.giorni) sp = null;   // niente confronto se il periodo prima è vuoto
+  const nomePrima = lvl === 'm' ? fML.format(parse(prefPrima + '-01')) : lvl === 'y' ? String(cy - 1) : '';
+  // Media mensile: sui mesi con dati dell'anno scelto (o di tutti gli anni).
+  const yM = lvl === 'm' ? cur.slice(0, 4) : lvl === 'y' ? String(cy) : '';
+  const mesiDi = Y => [...new Set(giorniDi(Y).filter(d => segnato(G[d])).map(d => d.slice(0, 7)))];
+  const mesiCon = mesiDi(yM);
+  const mM = { n: mesiCon.length, t: mesiCon.reduce((a, m) => a + stats(m).tot, 0), dove: yM ? 'nel ' + yM : 'tutti gli anni' };
+  // Media annuale: su tutti i mesi con dati (così un anno appena iniziato o non finito non abbassa la media).
+  const tutti = mesiDi('');
+  const mA = { n: tutti.length, t: tutti.reduce((a, m) => a + stats(m).tot, 0) };
+  let h = `<div class="cards">
+    <div class="card tot"><h3>Media giornaliera</h3><div class="big num">${n1(s.tot / s.giorni)}</div><div class="sub">brioche al giorno · su <b>${s.giorni}</b> giorni segnati · totale <b>${n0(s.tot)}</b></div></div>
+    <div class="card"><h3>Media mensile</h3><div class="big num">${mM.n ? n0(mM.t / mM.n) : '–'}</div><div class="sub">brioche al mese · ${esc(mM.dove)}, su <b>${mM.n}</b> ${mM.n === 1 ? 'mese' : 'mesi'} con dati</div></div>
+    <div class="card"><h3>Media annuale</h3><div class="big num">${mA.n ? n0(mA.t / mA.n * 12) : '–'}</div><div class="sub">brioche all'anno · media mensile × 12, su <b>${mA.n}</b> ${mA.n === 1 ? 'mese' : 'mesi'} con dati</div></div>
+    <div class="card"><h3>Giorno con più brioche</h3><div class="big num">${n0(s.max.t)}</div><div class="sub">${cap(fLong.format(parse(s.max.d)))}</div></div>
+    ${sp ? `<div class="card"><h3>Rispetto a ${esc(nomePrima)}</h3><div class="big num">${confronto(s.tot / s.giorni, sp.giorni ? sp.tot / sp.giorni : 0)}</div><div class="sub">media al giorno (prima <b>${sp.giorni ? n1(sp.tot / sp.giorni) : '–'}</b>) · totale ${confronto(s.tot, sp.tot)}</div></div>` : ''}
+  </div>`;
+
+  // Per pasticcere: totale, media, min/max giornaliero, variazione.
+  const gg = giorniDi(pref).filter(d => segnato(G[d]));
+  const righe = PAST.map(p => {
+    const vals = gg.map(d => pastR(G[d], p)).filter(n => n > 0);
+    const t = s.p[p.id];
+    return `<tr><td class="day"><span class="dot" style="background:${p.col};margin-right:6px"></span><b>${P2(p, esc(p.nome))}</b></td><td>${n0(t)}</td><td>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</td>
+      <td class="mob-no">${vals.length ? n0(Math.min(...vals)) : '–'}</td><td class="mob-no">${vals.length ? n0(Math.max(...vals)) : '–'}</td><td class="mob-no">${vals.length}</td>${sp ? `<td>${confronto(mediaP(s, p.id), mediaP(sp, p.id))}</td>` : ''}</tr>`;
+  }).join('');
+  h += `<div class="sec">Per pasticcere</div><div class="sheetwrap"><table class="xl"><colgroup><col class="c-past"><col><col><col class="mob-no"><col class="mob-no"><col class="mob-no">${sp ? '<col>' : ''}</colgroup>
+    <thead><tr><th>Pasticcere</th><th>Totale</th><th>${lbl('Media al giorno', 'Media')}</th><th class="mob-no">Minimo</th><th class="mob-no">Massimo</th><th class="mob-no">Giorni con consegna</th>${sp ? `<th>${lbl('Media vs ' + nomePrima, 'vs ' + (nomePrima.length <= 4 ? nomePrima : nomePrima.slice(0, 3) + '.'))}</th>` : ''}</tr></thead><tbody>${righe}</tbody></table></div>
+    <p class="hint">Media, minimo e massimo sui giorni in cui quel pasticcere ha consegnato<span class="sm-only"> (sul telefono girato o sul PC)</span>.</p>`;
+
+  // Quota per pasticcere
+  h += `<div class="sec">Quota sul totale</div><div class="card"><div class="bars">${PAST.map(p => `<div class="bar-r"><span>${P2(p, esc(p.nome))}</span><span class="tr"><i style="width:${s.tot ? s.p[p.id] / s.tot * 100 : 0}%;background:${p.col}"></i></span><span class="v">${pct(s.p[p.id], s.tot)}</span></div>`).join('')}</div></div>`;
+
+  // Media per giorno della settimana (su tutte le voci)
+  const WD = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
+  const medW = s.perWd.map(w => w.n ? PAST.reduce((a, p) => a + (w.p[p.id] || 0), 0) / w.n : 0);
+  const mx = Math.max(...medW, 1);
+  h += `<div class="sec">Media per giorno della settimana</div><div class="card"><div class="bars">${s.perWd.map((w, i) => `<div class="bar-r"><span>${WD[i]}</span><span class="tr">${w.n ? PAST.map(p => `<i title="${esc(p.nome)}" style="width:${(w.p[p.id] || 0) / w.n / mx * 100}%;background:${p.col}"></i>`).join('') : ''}</span><span class="v">${w.n ? n1(medW[i]) : '–'}</span></div>`).join('')}</div>
+    <div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${P2(p, esc(p.nome))}</span>`).join('')}</div>
+    <p class="hint">Numero medio di brioche nei ${WD[0].toLowerCase()}, ${WD[1].toLowerCase()}… segnati del periodo.</p></div>`;
+
+  // Andamento dell'anno mese per mese (sempre), più giorno per giorno nel mese o anno per anno.
+  const leg = `<div class="legend">${PAST.map(p => `<span><i class="dot" style="background:${p.col}"></i>${P2(p, esc(p.nome))}</span>`).join('')}</div>`;
+  const YA = lvl === 'm' ? cur.slice(0, 4) : lvl === 'y' ? String(cy) : TODAY().slice(0, 4);
+  const pm = Array.from({ length: 12 }, (_, i) => { const m = `${YA}-${pad(i + 1)}`, x = stats(m); return { l: cap(fMs.format(parse(m + '-01')).replace('.', '')).slice(0, 3), p: x.giorni ? x.p : null, sel: lvl === 'm' && m === cur }; });
+  h += `<div class="sec">Andamento del ${YA} mese per mese</div><div class="card">${grafico(pm, true)}${leg}
+    <p class="hint">Brioche arrivate ogni mese, divise per pasticcere; sopra ogni colonna il totale del mese.</p></div>`;
+  if(lvl === 'm'){
+    const pd = Array.from({ length: daysIn(cur) }, (_, i) => { const d = `${cur}-${pad(i + 1)}`; return { l: String(i + 1), p: segnato(G[d]) ? pastObj(G[d]) : null }; });
+    h += `<div class="sec">Giorno per giorno</div><div class="card">${grafico(pd)}${leg}</div>`;
+  } else if(lvl === 'yy'){
+    const py = anniDati().map(y => { const x = stats(String(y)); return { l: String(y), p: x.giorni ? x.p : null }; });
+    h += `<div class="sec">Anno per anno</div><div class="card">${grafico(py, true)}${leg}</div>`;
+  }
+  return h;
+}
+/* Barre impilate per pasticcere (SVG). Punti: { l: etichetta, p: { pasticcere: pezzi } | null, sel }. */
+function grafico(pt, valori){
+  const W = 640, H = 250, L = 64, B = 22, T = valori ? 26 : 8, n = pt.length, bw = (W - L) / n;
+  const tot = q => q.p ? PAST.reduce((a, p) => a + (q.p[p.id] || 0), 0) : 0;
+  const mx = Math.max(...pt.map(tot), 1);
+  const step = Math.pow(10, Math.floor(Math.log10(mx))) / 2; const top = Math.ceil(mx / step) * step;
+  const y = v => T + (H - B - T) * (1 - v / top);
+  let g = '';
+  for(let k = 0; k <= 4; k++){ const v = top * k / 4; g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${n0(v)}</text>`; }
+  pt.forEach((q, i) => {
+    const x = L + i * bw + bw * .15, w = bw * .7;
+    if(q.sel) g += `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - B - T}" fill="var(--soft)"/>`;
+    let acc = 0;
+    if(q.p) for(const p of PAST){ const v = q.p[p.id] || 0; if(!v) continue;
+      g += `<rect x="${x}" y="${y(acc + v)}" width="${w}" height="${y(acc) - y(acc + v)}" fill="${p.col}"><title>${esc(q.l)} · ${esc(p.nome)}: ${n0(v)}</title></rect>`; acc += v; }
+    if(valori && acc) g += `<text class="val" x="${x + w / 2}" y="${y(acc) - 6}" text-anchor="middle">${acc >= 10000 ? n1(acc / 1000) + 'k' : n0(acc)}</text>`;
+    if(n <= 12 || (i + 1) % 5 === 0 || i === 0) g += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${esc(q.l)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento delle brioche">${g}</svg>`;
+}
+
+/* ---------- foglio del giorno ---------- */
+let aperto = null;
+function campiGiorno(){
+  let h = '', grp = null;
+  for(const v of VOCI){
+    const g = v.p === 'cole' ? 'Edicolè' : '';
+    if(g && grp !== g) h += `<div class="grp-l">${g}</div>`;
+    else if(!g && grp === 'Edicolè') h += '<div class="grp-l">&nbsp;</div>';
+    grp = g || null;
+    h += `<div class="qrow"><label for="q_${v.id}"><span class="dot" style="background:${v.col}"></span>${P2(v, esc(v.nome))}</label>
+      <div class="step"><button type="button" data-k="${v.id}" data-s="-1" aria-label="Meno">−</button>
+      <input id="q_${v.id}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
+      <button type="button" data-k="${v.id}" data-s="1" aria-label="Più">+</button></div></div>`;
+    if(v.id === 'ct') h += '<div class="fb" id="fuoriBolla" hidden></div>';
+  }
+  $('dFields').innerHTML = h;
+  $('dFields').querySelectorAll('button[data-k]').forEach(b => b.onclick = () => {
+    const i = $('q_' + b.dataset.k); i.value = String(Math.max(0, (parseInt(i.value, 10) || 0) + Number(b.dataset.s))); sommaGiorno();
+  });
+  $('dFields').querySelectorAll('input').forEach(i => i.oninput = () => { i.value = i.value.replace(/\D/g, '').slice(0, 5); sommaGiorno(); });
+}
+// Totale del giorno come nelle tabelle (Edicolè = Totali, o la bolla se Totali è vuoto); sotto Edicolè, quante fuori bolla.
+function sommaGiorno(){
+  const r = datiForm();
+  $('dTot').textContent = n0(totR(r));
+  const f = $('fuoriBolla');
+  if(f){ const fb = pieno(r, 'ct') ? val(r, 'ct') - val(r, 'cb') : null;
+    f.hidden = fb == null; f.className = 'fb' + (fb < 0 ? ' err' : '');
+    f.textContent = fb < 0 ? 'Attenzione: la bolla è più dei totali' : `Fuori bolla: ${n0(fb)}`; }
+}
+function riempi(d){
+  aperto = d;
+  const r = G[d] || {}, hol = festa(d);
+  $('dTitle').innerHTML = esc(fLong.format(parse(d))) + (hol ? `<small>${esc(hol)}</small>` : '');
+  VOCI.forEach(v => $('q_' + v.id).value = r[v.id] != null ? String(r[v.id]) : '');
+  $('dNote').value = r.note || '';
+  $('dDel').hidden = !G[d];
+  sommaGiorno();
+}
+function apri(d){ riempi(d); $('dlg').showModal(); }
+function datiForm(){
+  const o = {};
+  VOCI.forEach(v => { const s = $('q_' + v.id).value.trim(); if(s !== '') o[v.id] = parseInt(s, 10) || 0; });
+  const n = $('dNote').value.trim(); if(n) o.note = n;
+  return o;
+}
+async function salva(){
+  const d = aperto, o = datiForm();
+  try{
+    if(!Object.keys(o).length){ if(G[d]) await backend.remove(d); }
+    else await backend.save(d, o);
+    return true;
+  }catch(e){ toast('Non salvato: ' + e.message); return false; }
+}
+const norm = o => JSON.stringify(Object.fromEntries([...VOCI.map(v => v.id), 'note'].filter(k => o[k] != null && o[k] !== '').map(k => [k, o[k]])));
+const cambiato = () => norm(datiForm()) !== norm(G[aperto] || {});
+// Frecce: salvano il giorno e passano a quello prima/dopo (comodo per segnare più giorni di fila).
+async function vai(k){
+  if(cambiato() && !(await salva())) return;
+  const dt = parse(aperto); dt.setDate(dt.getDate() + k); const d = iso(dt);
+  if(lvl === 'm' && d.slice(0, 7) !== cur){ cur = d.slice(0, 7); render(); }
+  riempi(d);
+}
+$('dPrev').onclick = () => vai(-1);
+$('dNext').onclick = () => vai(1);
+$('dCancel').onclick = () => $('dlg').close();
+$('dayForm').onsubmit = async e => { e.preventDefault(); if(await salva()){ $('dlg').close(); toast('Salvato'); } };
+$('dDel').onclick = async () => {
+  if(!confirm('Svuotare il giorno? Numeri e note di questo giorno vengono cancellati.')) return;
+  try{ await backend.remove(aperto); $('dlg').close(); toast('Giorno svuotato'); }catch(e){ toast('Non riuscito: ' + e.message); }
+};
+$('dlg').addEventListener('click', e => { if(e.target === $('dlg')) $('dlg').close(); });
+campiGiorno();
+
+/* ---------- account ---------- */
+$('acct').onclick = e => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; };
+document.addEventListener('click', e => { if(!e.target.closest('#menu')) $('menu').hidden = true; });
+$('logoutBtn').onclick = () => backend?.logout();
+addEventListener('online', () => $('offline').hidden = true);
+addEventListener('offline', () => $('offline').hidden = false);
+$('offline').hidden = navigator.onLine;
+
+function gate(which, msg){
+  $('gate').hidden = !which;
+  for(const k of ['loading','login','denied','error']) $('gate-' + k).hidden = k !== which;
+  if(which === 'loading' && msg) $('gate-loading-msg').textContent = msg;
+  if(which === 'denied') $('gate-email').textContent = msg || '';
+  if(which === 'error' && msg) $('gate-error-msg').textContent = msg;
+}
+function signedIn(u){
+  me = u;
+  $('acct').textContent = (u.nome || u.email || '?').trim().charAt(0).toUpperCase();
+  $('menuEmail').textContent = u.email;
+  render();
+}
+
+/* ---------- simulazione (?prova): numeri inventati, solo in questo browser ---------- */
+function startDemo(){
+  const KEY = 'brioche-prova';
+  try{ G = JSON.parse(lsGet(KEY) || 'null') || null; }catch(e){ G = null; }
+  if(!G){
+    G = {};
+    let seme = 7; const rnd = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
+    const fine = parse(TODAY()), d = new Date(fine.getFullYear() - 1, 9, 1);
+    for(; d <= fine; d.setDate(d.getDate() + 1)){
+      const wd = d.getDay(), k = wd === 0 ? 1.5 : wd === 6 ? 1.3 : 1;
+      if(wd === 1 && rnd() < .5) continue;
+      const r = { dt: Math.round((30 + rnd() * 15) * k), cb: Math.round((20 + rnd() * 10) * k) }; r.ct = r.cb + Math.round((5 + rnd() * 8) * k);
+      if(rnd() < .8) r.du = Math.round((8 + rnd() * 6) * k);
+      if(rnd() < .6) r.ri = Math.round((4 + rnd() * 6) * k);
+      if(wd === 0 || wd === 6) r.mi = Math.round(20 + rnd() * 30);
+      if(rnd() < .06) r.note = ['Arrivate in ritardo', '4 brioche rovinate', 'Mancavano le vuote', 'Chiesto di aumentare per domenica'][Math.floor(rnd() * 4)];
+      G[iso(d)] = r;
+    }
+  }
+  const store = () => lsSet(KEY, JSON.stringify(G));
+  backend = {
+    save: async (d, f) => { G = { ...G, [d]: f }; store(); render(); },
+    remove: async d => { const c = { ...G }; delete c[d]; G = c; store(); render(); },
+    logout: async () => { try{ localStorage.removeItem(KEY); }catch(e){} location.href = location.pathname; },
+  };
+  $('notice').innerHTML = '<div class="banner">Simulazione: numeri inventati, solo in questo browser, il database vero non viene toccato. "Esci" dal menu in alto a destra chiude la simulazione.</div>';
+  gate(null);
+  signedIn({ email: 'prova@locale', nome: 'Prova' });
+}
+
+/* ---------- Firebase (stesso progetto delle altre app, collezione brioche_giorni) ---------- */
+async function startFirebase(){
+  gate('loading');
+  const FB_V = '10.12.2';
+  let unsubs = [];
+  try{
+    const { firebaseConfig } = await import('../firebase-config.js');
+    const [{ initializeApp }, A, S] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-auth.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`),
+    ]);
+    const app = initializeApp(firebaseConfig);
+    const auth = A.getAuth(app);
+    const db = S.initializeFirestore(app, { localCache: S.persistentLocalCache({ tabManager: S.persistentMultipleTabManager() }) });
+    const col = S.collection(db, 'bar_brioche_giorni');
+    const nice = e => new Error(e && e.code === 'permission-denied' ? 'permesso negato' : (e && e.message) || 'controlla la connessione');
+    const run = async p => { try{ return await p; }catch(e){ throw nice(e); } };
+    backend = {
+      save: (d, f) => run(S.setDoc(S.doc(col, d), { ...f, aggiornato: S.serverTimestamp(), da: auth.currentUser.email })),
+      remove: d => run(S.deleteDoc(S.doc(col, d))),
+      logout: () => A.signOut(auth),
+    };
+    const login = async () => {
+      const provider = new A.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt:'select_account' });
+      $('gate-login-err').hidden = true;
+      try{ await A.signInWithPopup(auth, provider); }
+      catch(e){
+        if(e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+        if(e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-environment'){ try{ await A.signInWithRedirect(auth, provider); return; }catch(e2){ e = e2; } }
+        $('gate-login-err').hidden = false;
+        $('gate-login-err').textContent = e.code === 'auth/network-request-failed' ? 'Accesso non riuscito: sei senza internet.' : e.code === 'auth/unauthorized-domain' ? 'Questo indirizzo non è ancora abilitato in Firebase (Authentication › Settings › Domini autorizzati).' : 'Accesso non riuscito. Riprova.';
+      }
+    };
+    $('loginBtn').onclick = login;
+    $('switchBtn').onclick = async () => { try{ await A.signOut(auth); }catch(e){} login(); };
+    try{ await A.getRedirectResult(auth); }catch(e){}
+
+    A.onAuthStateChanged(auth, user => {
+      unsubs.forEach(u => u()); unsubs = [];
+      if($('dlg').open) $('dlg').close();
+      if(!user){ me = null; G = {}; gate('login'); return; }
+      gate('loading', 'Carico le brioche…');
+      /* Letture ridotte (piano gratuito Firebase condiviso con le altre app): tutto si legge dalla copia sul dispositivo;
+         dal server si ascoltano in tempo reale solo gli ultimi due mesi, e una volta al giorno si riallinea tutto. */
+      const daG = shiftMonth(TODAY().slice(0, 7), -2) + '-01';
+      const KEY_SYNC = 'brioche-sync-' + user.uid;
+      const errore = err => {
+        if(err?.code === 'permission-denied') gate('denied', user.email);
+        else gate('error', "L'app non è raggiungibile. Controlla la connessione e riprova.");
+      };
+      const tuttoDalServer = async () => { const q = await S.getDocs(col); if(!q.metadata.fromCache) lsSet(KEY_SYNC, String(Date.now())); };
+      (async () => {
+        try{ if(Date.now() - Number(lsGet(KEY_SYNC) || 0) > 20 * 3600e3) await tuttoDalServer(); }
+        catch(err){ if(err?.code === 'permission-denied') return errore(err); }
+        let first = true;
+        unsubs.push(S.onSnapshot(S.query(col, S.where(S.documentId(), '>=', daG)), () => {}, errore));
+        unsubs.push(S.onSnapshot(col, { source: 'cache' }, q => {
+          G = Object.fromEntries(q.docs.map(d => [d.id, d.data()]));
+          if(!first) return render();
+          first = false; gate(null); signedIn({ email: user.email, nome: user.displayName });
+        }, () => {}));
+      })();
+    });
+  }catch(err){ console.error(err); gate('error', "Non riesco ad avviare l'app. Controlla la connessione a internet e riprova."); }
+}
+
+DEMO ? startDemo() : startFirebase();
+</script>
+</body>
+</html>
