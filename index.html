@@ -17,7 +17,7 @@
 /* Layout: banda scura in alto con titolo e schede (Giorni a tabella, Calendario con zoom mese/anno/anni, Riepilogo), barra del mese, sotto il contenuto;
    tocco su un giorno = foglio dal basso per segnare Incasso1, Incasso2, parziale mattina (sul totale) e note. */
 :root{
-  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1f27; --muted:#5d6470; --line:#e2e5eb; --soft:#eef0f4;
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1f27; --muted:#5d6470; --line:#e2e5eb; --soft:#eef0f4; --zebra:#f5f6f9;
   --band:#1c2230; --band-fg:#f3f5f9; --band-muted:#9aa3b5;
   --accent:#1c2230; --on-accent:#ffffff; --ico:#1f6b4f;
   --i1:#2f63b6; --i1-soft:#e4ecf8; --i2:#c0562f; --i2-soft:#f8e8e1;
@@ -30,7 +30,7 @@
   --f-body:"Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d;
+  --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d; --zebra:#1e222a;
   --band:#161a22; --band-fg:#eef1f6; --band-muted:#8e97a8;
   --accent:#e9ecf2; --on-accent:#12151c; --ico:#5fd896;
   --i1:#79a4e6; --i1-soft:#1a2639; --i2:#ec8a62; --i2-soft:#3a2219;
@@ -39,7 +39,7 @@
   --good:#43b97a; --bad:#f07070; --warn:#f0c15f; --warn-soft:#382a10; color-scheme:dark;
   --u-bg:#eef1f6; --u-fg:#11151c; --u-muted:#4f5868; --u-line:rgba(0,0,0,.12); --u-soft:rgba(0,0,0,.05); --u-good:#11733d; --u-bad:#b3261e}}
 :root[data-theme="dark"]{
-  --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d;
+  --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d; --zebra:#1e222a;
   --band:#161a22; --band-fg:#eef1f6; --band-muted:#8e97a8;
   --accent:#e9ecf2; --on-accent:#12151c; --ico:#5fd896;
   --i1:#79a4e6; --i1-soft:#1a2639; --i2:#ec8a62; --i2-soft:#3a2219;
@@ -132,9 +132,20 @@ table.xl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;f
 .xl td.day small{color:var(--muted);font-size:.7rem;text-transform:uppercase;margin-left:4px}
 .xl td.day .nt{color:var(--am);font-size:.75rem;margin-left:3px}
 /* Nota del giorno: riga sotto il giorno, testo intero e a capo. */
-.xl tbody tr:has(+ tr.nota-r) td{border-bottom:0}
-.xl tr.nota-r td{text-align:left;white-space:normal;overflow:visible;font-size:.8rem;line-height:1.35;color:var(--muted);padding:0 10px 9px 30px}
-.xl tr.nota-r .nt{color:var(--am);margin-right:3px}
+/* Righe alternate (chiara / grigia): bassa priorità, così oggi, passaggio del dito e righe di sezione restano visibili. */
+.xl tbody tr:where(:nth-child(even)) td{background:var(--zebra)}
+.ucard .xl tbody tr td{background:transparent}
+/* Nota del giorno: "N" accanto al totale; al tocco si apre il riquadro con il testo. */
+.xl td:has(> .nb){position:relative;overflow:visible}
+/* N nell'angolo in alto a destra della cella: non toglie spazio al numero. Area di tocco più grande della lettera. */
+.nb{position:absolute;top:2px;right:2px;display:grid;place-items:center;width:17px;height:17px;border-radius:5px;border:0;background:var(--am);color:#1b1f27;font:inherit;font-size:.62rem;font-weight:800;line-height:1;cursor:pointer;padding:0}
+.nb::after{content:"";position:absolute;inset:-8px}
+.nb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.nota-pop{position:fixed;z-index:30;max-width:min(300px,calc(100vw - 24px));background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);font-size:.9rem;line-height:1.45}
+.nota-pop h4{margin:0 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.nota-pop p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.nota-pop .act{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.nota-pop .act button{background:none;border:0;font:inherit;font-weight:700;color:var(--ico);cursor:pointer;padding:4px 2px}
 .xl td.tot{font-weight:700}
 .xl td.am{color:var(--am)}
 .xl td.vuoto{color:var(--muted);opacity:.5}
@@ -973,7 +984,26 @@ const hasInc = g => !!g && (g.incasso1 != null || g.incasso2 != null);
 const num = n => n == null ? '' : fNum.format(n);
 
 /* Giorni: tabella tipo Excel, una riga per giorno. */
+let notaPop = null;
+function chiudiNota(){ notaPop?.remove(); notaPop = null; }
+function apriNota(btn){
+  chiudiNota();
+  const d = btn.dataset.nota, testo = (G[d]?.note || '').trim(); if(!testo) return;
+  notaPop = document.createElement('div');
+  notaPop.className = 'nota-pop'; notaPop.setAttribute('role', 'dialog'); notaPop.setAttribute('aria-label', 'Nota del giorno');
+  notaPop.innerHTML = `<h4>Nota · ${esc(fLong.format(parse(d)))}</h4><p>${esc(testo)}</p><div class="act"><button type="button" data-np="mod">Modifica</button><button type="button" data-np="chiudi">Chiudi</button></div>`;
+  document.body.append(notaPop);
+  const r = btn.getBoundingClientRect(), w = notaPop.offsetWidth, h = notaPop.offsetHeight;
+  let x = Math.min(innerWidth - w - 12, Math.max(12, r.right - w)), y = r.bottom + 6;
+  if(y + h > innerHeight - 90) y = Math.max(12, r.top - h - 6);
+  notaPop.style.left = x + 'px'; notaPop.style.top = y + 'px';
+  notaPop.addEventListener('click', e => { const a = e.target.closest('[data-np]'); if(!a) return; chiudiNota(); if(a.dataset.np === 'mod') openDay(d); });
+}
+document.addEventListener('click', e => { if(notaPop && !notaPop.contains(e.target) && !e.target.closest('.nb')) chiudiNota(); });
+addEventListener('scroll', chiudiNota, { passive: true });
+
 function renderGiorni(){
+  chiudiNota();
   if(calLevel !== 'm'){ $('v-giorni').innerHTML = tabellaPeriodi(); return; }
   const s = stats(month), today = TODAY();
   const list = monthDays(month).filter(d => d <= today);
@@ -981,11 +1011,13 @@ function renderGiorni(){
   const rows = list.map(d => {
     const g = G[d] || {}, dt = parse(d), wd = dt.getDay();
     const nota = (g.note || '').trim();
-    return `<tr tabindex="0" data-d="${d}" class="${wd === 0 || wd === 6 ? 'we' : ''}${d === today ? ' today' : ''}"${nota ? ` title="${esc(nota)}"` : ''}>
-      <td class="day${festa(d) ? ' hol' : ''}"${festa(d) ? ` title="${festa(d)}"` : ''}><b>${dt.getDate()}</b><small>${festa(d) ? '★ ' : ''}${fWd.format(dt).replace('.', '')}</small>${nota ? '<span class="nt" aria-label="con nota">✎</span>' : ''}</td>
-      ${cell(g.mattina, 'am')}${cell(g.incasso1)}${cell(g.incasso2)}
-      ${hasInc(g) ? `<td class="tot">${num(tot(g))}</td>` : '<td class="vuoto tot">–</td>'}
-    </tr>${nota ? `<tr class="nota-r${d === today ? ' today' : ''}" data-d="${d}"><td colspan="5"><span class="nt">✎</span> ${esc(nota).replace(/\n/g, '<br>')}</td></tr>` : ''}`;
+    // Nota: una "N" accanto al totale (nella vista ridotta accanto a Incasso1, perché il totale non c'è).
+    const nb = nota ? `<button type="button" class="nb" data-nota="${d}" aria-label="Leggi la nota del giorno">N</button>` : '';
+    return `<tr tabindex="0" data-d="${d}" class="${wd === 0 || wd === 6 ? 'we' : ''}${d === today ? ' today' : ''}">
+      <td class="day${festa(d) ? ' hol' : ''}"${festa(d) ? ` title="${festa(d)}"` : ''}><b>${dt.getDate()}</b><small>${festa(d) ? '★ ' : ''}${fWd.format(dt).replace('.', '')}</small></td>
+      ${cell(g.mattina, 'am')}${LIM ? `<td>${nb}${g.incasso1 == null ? '–' : num(g.incasso1)}</td>` : cell(g.incasso1)}${cell(g.incasso2)}
+      ${hasInc(g) ? `<td class="tot">${LIM ? '' : nb}${num(tot(g))}</td>` : `<td class="vuoto tot">${LIM ? '' : nb}–</td>`}
+    </tr>`;
   }).join('');
   const splitTot = s.am + s.pm;
   $('v-giorni').innerHTML = list.length ? `<div class="sheetwrap"><table class="xl">
@@ -993,11 +1025,11 @@ function renderGiorni(){
     <thead><tr><th>Giorno</th><th class="solo-pieno"><span class="dot" style="background:var(--am)"></span>Mattina</th><th><span class="dot" style="background:var(--i1)"></span>Incasso1</th><th><span class="p2">Incasso2</span></th><th class="solo-pieno">Totale</th></tr></thead>
     <tbody>${rows}</tbody>
     <tfoot>
-      <tr><td>Totale</td><td>${num(s.am)}</td><td>${num(s.i1)}</td><td>${num(s.i2)}</td><td>${num(s.tot)}</td></tr>
-      <tr class="pct"><td></td><td>${s.splitDays ? pct(s.am, splitTot) : ''}</td><td>${pct(s.i1, s.tot)}</td><td>${pct(s.i2, s.tot)}</td><td>${s.incDays ? 'media ' + fNum0.format(s.media) : ''}</td></tr>
+      <tr><td>Tot.</td><td>${fNum0.format(s.am)}</td><td>${fNum0.format(s.i1)}</td><td>${fNum0.format(s.i2)}</td><td>${fNum0.format(s.tot)}</td></tr>
+      <tr class="pct"><td></td><td>${s.splitDays ? pct(s.am, splitTot) : ''}</td><td>${pct(s.i1, s.tot)}</td><td>${pct(s.i2, s.tot)}</td><td>${s.incDays ? 'Ø ' + fNum0.format(s.media) : ''}</td></tr>
     </tfoot>
   </table></div>
-  <p class="hint">Importi in euro. Tocca una riga per segnare o correggere il giorno; ✎ = c'è una nota. <span class="solo-pieno">La % della mattina è sul totale dei giorni con il parziale segnato.</span></p>`
+  <p class="hint">Importi in euro. Tocca una riga per segnare o correggere il giorno; <b>N</b> = c'è una nota, toccala per leggerla. In fondo i totali del mese arrotondati all'euro; Ø = media al giorno. <span class="solo-pieno">La % della mattina è sul totale dei giorni con il parziale segnato.</span></p>`
   : '<p class="muted">Nessun giorno da mostrare.</p>';
 }
 
@@ -2521,7 +2553,7 @@ $('fDel').onclick = async () => {
 };
 
 /* ---------- navigazione ---------- */
-$('v-giorni').addEventListener('click', e => { const r = e.target.closest('tr[data-d]'); if(r) return openDay(r.dataset.d); const z = e.target.closest('tr[data-m],tr[data-y]'); if(z) zoomIn(z); });
+$('v-giorni').addEventListener('click', e => { const n = e.target.closest('.nb'); if(n){ e.stopPropagation(); return apriNota(n); } const r = e.target.closest('tr[data-d]'); if(r) return openDay(r.dataset.d); const z = e.target.closest('tr[data-m],tr[data-y]'); if(z) zoomIn(z); });
 for(const id of ['v-giorni','v-spese','v-riepilogo']) $(id).addEventListener('keydown', e => { const z = e.target.closest('tr[data-m],tr[data-y]'); if(z && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); zoomIn(z); } });
 $('v-giorni').addEventListener('keydown', e => { const r = e.target.closest('tr[data-d]'); if(r && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); openDay(r.dataset.d); } });
 $('v-riepilogo').addEventListener('click', e => {
@@ -3019,7 +3051,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v40';
+const APP_VER = 'bar-v41';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
