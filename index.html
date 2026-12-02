@@ -3108,9 +3108,11 @@ async function startFirebase(){
         catch(e){ if(e?.code !== 'permission-denied') throw e; }
         const em = String(user.email || '').toLowerCase(), r = [];
         const esiste = async ref => { try{ return (await S.getDoc(ref)).exists(); }catch(e){ return false; } };
-        if(RESP_IMPRONTE.includes(await impronta(em))) r.push('criticita');
+        const resp = RESP_IMPRONTE.includes(await impronta(em));
+        if(resp) r.push('criticita');
         if(await esiste(S.doc(db, 'bar_ferie_staff', em))) r.push('ferie');
-        if(await esiste(S.doc(db, 'bar_orari_staff', em))) r.push('orari');
+        // Orari: i dipendenti degli Orari e le responsabili (vedono i Turni).
+        if(resp || await esiste(S.doc(db, 'bar_orari_staff', em))) r.push('orari');
         return r;
       };
       const entra = r => {
@@ -3203,7 +3205,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v56';
+const APP_VER = 'bar-v57';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

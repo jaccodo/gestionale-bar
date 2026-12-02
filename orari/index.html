@@ -923,7 +923,7 @@ function pulisciT(r, conNota){
 }
 let soloIo = false;
 const persTurni = () => attiviTurni().filter(p => !soloIo || p.id === mioPid);
-const filtroMio = (tutti, miei) => ruolo === 'dip' ? `<div class="pchips"><button type="button" class="pchip" data-solo="0" aria-pressed="${!soloIo}">${tutti}</button><button type="button" class="pchip" data-solo="1" aria-pressed="${soloIo}">${miei}</button></div>` : '';
+const filtroMio = (tutti, miei) => ruolo === 'dip' && mioPid ? `<div class="pchips"><button type="button" class="pchip" data-solo="0" aria-pressed="${!soloIo}">${tutti}</button><button type="button" class="pchip" data-solo="1" aria-pressed="${soloIo}">${miei}</button></div>` : '';
 
 /* Griglia di un mese (usata da Turni); cella(d) = contenuto del giorno. */
 function griglia(m, cella, attr = 'data-tday', fuori = () => false){
@@ -1278,7 +1278,7 @@ function gate(which, msg){
 function signedIn(u){
   me = u;
   $('acct').textContent = (u.nome || u.email || '?').trim().charAt(0).toUpperCase();
-  $('menuEmail').textContent = u.email + (tit() ? ' · titolare' : ' · ' + nomeDi(mioPid));
+  $('menuEmail').textContent = u.email + (tit() ? ' · titolare' : mioPid ? ' · ' + nomeDi(mioPid) : ' · responsabile');
   disegnaSchede();
   render();
 }
@@ -1450,8 +1450,12 @@ async function startFirebase(){
           if(err?.code !== 'permission-denied'){ if(!usaSalvato()) return errore(err); }
           else try{
             const sd = await S.getDoc(S.doc(colS, user.email.toLowerCase()));
-            if(!sd.exists()){ lsSet(KR, 'null'); return gate('denied', user.email); }
-            ruolo = 'dip'; mioPid = sd.data().pid; lsSet(KR, JSON.stringify({ ruolo, pid: mioPid }));
+            if(sd.exists()){ ruolo = 'dip'; mioPid = sd.data().pid; lsSet(KR, JSON.stringify({ ruolo, pid: mioPid })); }
+            else{
+              // Non è tra i dipendenti degli Orari: le responsabili (decise dalle regole) vedono comunque i Turni.
+              try{ await S.getDoc(docStd); }catch(e3){ lsSet(KR, 'null'); return gate('denied', user.email); }
+              ruolo = 'dip'; mioPid = null; lsSet(KR, JSON.stringify({ ruolo }));
+            }
           }catch(e2){ if(e2?.code === 'permission-denied' || !usaSalvato()) return gate('denied', user.email); }
         }
         try{
