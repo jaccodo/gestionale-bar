@@ -433,6 +433,30 @@ textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 1px var(--a
 .btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
 .btn.danger{background:transparent;color:var(--bad);border-color:transparent;padding:0 6px}
 .btn.verde{background:#1f9d55;border-color:#1f9d55;color:#fff}
+/* Criticità: grado da 1 a 5 pallini (5 = rilevanza massima) */
+.g1{--g:#5aa469}.g2{--g:#b5a532}.g3{--g:#e39b2d}.g4{--g:#e0662f}.g5{--g:#d23f3f}
+.pall{display:inline-flex;gap:3px;vertical-align:middle}
+.pall i{width:10px;height:10px;border-radius:50%;background:var(--line);display:block}
+.pall i.on{background:var(--g)}
+.cr-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.cr-sum{font-size:.85rem;color:var(--muted)}
+.cr-sum b{color:var(--fg)}
+.cr-avviso{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:9px 12px;font-size:.88rem;font-weight:600;margin-bottom:12px}
+.cr-day{margin:16px 0 6px;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.cr-list{display:grid;gap:8px}
+.cr-item{display:grid;gap:6px;width:100%;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--g);border-radius:12px;padding:10px 12px;cursor:pointer}
+.cr-item[disabled]{cursor:default;opacity:1}
+.cr-item .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.cr-item .h b{color:var(--g);font-size:.82rem}
+.cr-item .t{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.4}
+.cr-vuoto{color:var(--muted);text-align:center;padding:30px 10px}
+.grado-sel{display:flex;gap:8px;align-items:center}
+.grado-sel button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:var(--bg);cursor:pointer;font:inherit;font-weight:800;color:var(--muted)}
+.grado-sel button.on{background:var(--g);border-color:var(--g);color:#fff}
+.grado-lbl{font-size:.8rem;color:var(--muted);margin-top:2px}
+/* Responsabili: solo la sezione Criticità, niente schede, barra in basso né cambio password */
+body.resp header .tabs,body.resp #bnav,body.resp #pwCambia{display:none!important}
+body.resp main{padding-bottom:24px}
 .btn.grigio{background:#8a919e;border-color:#8a919e;color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -508,6 +532,7 @@ body.lim .solo-pieno{display:none!important}
     <section id="v-brioche" class="v-app" hidden></section>
     <section id="v-vini" class="v-app" hidden></section>
     <section id="v-catalogo" class="v-app" hidden></section>
+    <section id="v-criticita" hidden></section>
   </div>
 </main>
 <nav class="bnav" id="bnav" aria-label="Sezioni"></nav>
@@ -595,6 +620,27 @@ body.lim .solo-pieno{display:none!important}
     <h2 style="text-transform:none">Promemoria fatture</h2>
     <p id="promTxt" style="margin:0 0 16px"></p>
     <div class="actions"><button class="btn ghost" id="promNo" type="button">Non ora</button><button class="btn" id="promOk" type="button">OK, importa ora</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgCr">
+  <form class="sheet" id="crForm" method="dialog" novalidate>
+    <h2 id="crTit" style="text-transform:none">Nuova criticità</h2>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+      <div class="field"><label for="crData">Giorno</label><input class="txt" id="crData" type="date"></div>
+      <div class="field"><label>Turno</label><div class="chips" id="crTurno"><button type="button" class="chip" data-t="mattina" style="padding:6px 11px">Mattina</button><button type="button" class="chip" data-t="pomeriggio" style="padding:6px 11px">Pomeriggio</button></div></div>
+    </div>
+    <div class="field">
+      <label>Grado <span class="hint">· 1 poco rilevante, 5 rilevanza massima</span></label>
+      <div class="grado-sel" id="crGrado"><button type="button" data-g="1" aria-label="Grado 1">1</button><button type="button" data-g="2" aria-label="Grado 2">2</button><button type="button" data-g="3" aria-label="Grado 3">3</button><button type="button" data-g="4" aria-label="Grado 4">4</button><button type="button" data-g="5" aria-label="Grado 5">5</button></div>
+      <div class="grado-lbl" id="crGradoLbl"></div>
+    </div>
+    <div class="field"><label for="crTesto">Criticità del turno</label><textarea class="txt" id="crTesto" rows="5" maxlength="2000" placeholder="Cosa è successo, cosa non ha funzionato, cosa serve…"></textarea></div>
+    <p class="err" id="crErr" hidden></p>
+    <div class="actions">
+      <button class="btn danger" id="crDel" type="button">Elimina</button>
+      <div class="r"><button class="btn ghost" id="crAnnulla" type="button">Annulla</button><button class="btn" id="crSalva" type="submit">Salva</button></div>
+    </div>
   </form>
 </dialog>
 
@@ -957,7 +1003,8 @@ function render0(){
   $('next').disabled = lvl === 'm' ? month >= cur : lvl === 'y' ? y >= +cur.slice(0, 4) : yearsStart + 11 >= +cur.slice(0, 4);
   $('oggi').hidden = lvl === 'm' && month === cur;
   if(LIM && view === 'spese') view = 'home';
-  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo']){
+  if(RESP) view = 'criticita';
+  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita']){
     $('tab-' + v)?.setAttribute('aria-selected', view === v);
     $('v-' + v).hidden = view !== v || (v === 'stipendi' && rsOpen);
   }
@@ -971,6 +1018,7 @@ function render0(){
   else if(view === 'fatture') renderFatture();
   else if(view === 'stipendi') rsOpen ? renderRS() : renderStipendi();
   else if(ESTERNE[view]) renderEsterna(view);
+  else if(view === 'criticita') renderCriticita();
   else renderRiepilogo();
 }
 
@@ -1396,6 +1444,7 @@ const ICO = {
   riepilogo: '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx=".5"/><rect x="10.5" y="6" width="3" height="12" rx=".5"/><rect x="15.5" y="13" width="3" height="5" rx=".5"/>',
   vini: '<path d="M7.5 3.5h9l-.6 5.2a3.9 3.9 0 0 1-7.8 0z"/><path d="M12 12.6v7M8.5 20.5h7"/><path d="M8 7.5h8"/>',
   catalogo: '<path d="M12 3 20 7.2v9.6L12 21l-8-4.2V7.2z"/><path d="M4 7.2 12 11.4l8-4.2M12 11.4V21"/>',
+  criticita: '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   brioche: '<path d="M4 15c0-4.5 3.6-8 8-8s8 3.5 8 8"/><path d="M4 15c2 2 5 3 8 3s6-1 8-3"/><path d="M9 8.2 10.5 17M15 8.2 13.5 17"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
@@ -1406,6 +1455,7 @@ const SEZ = [
   { v: 'fatture', nome: 'Fatture', sub: 'fatture ricevute e categorie' },
   { v: 'stipendi', nome: 'Stipendi', sub: 'buste paga, F24 e compensi soci' },
   { v: 'riepilogo', nome: 'Riepilogo', sub: 'ricavi, costi, utile, costo al giorno' },
+  { v: 'criticita', nome: 'Criticità', sub: 'problemi dei turni, grado da 1 a 5' },
   { v: 'brioche', nome: 'Brioche', sub: 'brioche giornaliere dei pasticceri' },
   { v: 'vini', nome: 'Carta dei vini', sub: 'vini, costi e prezzi' },
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
@@ -1483,6 +1533,95 @@ function renderEsterna(v){
 // La cornice riempie lo spazio fra il suo inizio e la barra in basso.
 function altezzaCornice(){ const f = cornici[view]; if(!f) return; const top = f.getBoundingClientRect().top + scrollY, fine = $('bnav').getBoundingClientRect().top + scrollY; f.style.height = Math.max(320, fine - top) + 'px'; }
 addEventListener('resize', altezzaCornice);
+
+/* ---------- Criticità dei turni ----------
+   Ogni giorno le responsabili segnano le criticità del turno con un grado da 1 a 5 pallini (5 = rilevanza massima).
+   Le vedono i soci e le responsabili; ognuna corregge o cancella le sue, i soci tutto (controllato anche dalle regole).
+   Collezione bar_criticita: { data, turno, grado, testo, email, nome, creata, aggiornata }. */
+// Responsabili: impronta SHA-256 dell'email (l'indirizzo non è scritto nel codice pubblico). Vedono solo questa sezione.
+const RESP_IMPRONTE = ['40ffac044b3e2e65faa22c2a30c45e0fd030176ebd6b4af04084124bc0f7ab28', '8f38be487bb5b1a1de2293117138243eaa16fdf2f2eab3cbe41ca64e6d0b4b32'];
+let RESP = false;
+let CR = [];
+const GRADI = ['', 'poco rilevante', 'bassa', 'media', 'alta', 'rilevanza massima'];
+const pallini = g => `<span class="pall g${g}" aria-label="Grado ${g} su 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= g ? 'on' : ''}"></i>`).join('')}</span>`;
+const mioCr = c => !RESP || String(c.email || '').toLowerCase() === String(me?.email || '').toLowerCase();
+const fOra = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
+function renderCriticita(){
+  const lvl = calLevel, pref = lvl === 'm' ? month : lvl === 'y' ? month.slice(0, 4) : '';
+  const lista = CR.filter(c => String(c.data || '').startsWith(pref))
+    .sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.turno).localeCompare(String(a.turno)) || String(b.creata || '').localeCompare(String(a.creata || '')));
+  const n = lista.length, media = n ? lista.reduce((t, c) => t + (c.grado || 0), 0) / n : 0, gravi = lista.filter(c => c.grado >= 4).length;
+  const oggi = TODAY();
+  const mancaOggi = RESP && !CR.some(c => c.data === oggi && mioCr(c));
+  let h = `<div class="cr-top"><div class="cr-sum">${n ? `<b>${n}</b> criticità · grado medio <b>${(Math.round(media * 10) / 10).toLocaleString('it-IT')}</b> · gravi (4-5) <b>${gravi}</b>` : 'Nessuna criticità in questo periodo.'}</div><button class="btn" id="crNuova" type="button">+ Nuova criticità</button></div>`;
+  if(mancaOggi) h += `<div class="cr-avviso">Oggi non hai ancora segnato la criticità del tuo turno.</div>`;
+  if(!n) h += `<div class="cr-vuoto">Qui compaiono le criticità dei turni segnate dalle responsabili.</div>`;
+  let giorno = '';
+  for(const c of lista){
+    if(c.data !== giorno){ if(giorno) h += '</div>'; giorno = c.data; h += `<div class="cr-day">${esc(fLong.format(parse(c.data)))}</div><div class="cr-list">`; }
+    const quando = c.creata ? fOra.format(new Date(c.creata)) : '';
+    h += `<button type="button" class="cr-item g${c.grado}" data-cr="${esc(c.id)}"${mioCr(c) ? '' : ' disabled'}>
+      <span class="h">${pallini(c.grado)}<b>${GRADI[c.grado] || ''}</b><span>· ${c.turno === 'pomeriggio' ? 'Pomeriggio' : 'Mattina'}</span><span>· ${esc((c.nome || c.email || '').split(' ')[0])}${quando ? ' ' + quando : ''}</span></span>
+      <span class="t">${esc(c.testo || '')}</span></button>`;
+  }
+  if(giorno) h += '</div>';
+  $('v-criticita').innerHTML = h;
+}
+let crEdit = null, crG = 0, crT = 'mattina';
+function disegnaCrForm(){
+  $('crGrado').className = 'grado-sel g' + crG;
+  $('crGrado').querySelectorAll('[data-g]').forEach(b => b.classList.toggle('on', Number(b.dataset.g) <= crG));
+  $('crGradoLbl').textContent = crG ? `${crG} su 5 · ${GRADI[crG]}` : 'Tocca un pallino per scegliere il grado.';
+  $('crTurno').querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === crT));
+}
+function apriCr(c){
+  crEdit = c || null;
+  $('crTit').textContent = c ? 'Criticità' : 'Nuova criticità';
+  $('crData').value = c?.data || TODAY(); $('crData').max = TODAY();
+  crT = c?.turno || (new Date().getHours() < 14 ? 'mattina' : 'pomeriggio');
+  crG = c?.grado || 0;
+  $('crTesto').value = c?.testo || '';
+  $('crDel').hidden = !c; $('crErr').hidden = true;
+  disegnaCrForm(); $('dlgCr').showModal();
+}
+$('v-criticita').addEventListener('click', e => {
+  if(e.target.closest('#crNuova')) return apriCr();
+  const b = e.target.closest('[data-cr]'); if(!b || b.disabled) return;
+  const c = CR.find(x => x.id === b.dataset.cr); if(c) apriCr(c);
+});
+$('crGrado').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(b){ crG = Number(b.dataset.g); disegnaCrForm(); } });
+$('crTurno').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if(b){ crT = b.dataset.t; disegnaCrForm(); } });
+$('crAnnulla').onclick = () => $('dlgCr').close();
+$('crForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const testo = $('crTesto').value.trim(), data = $('crData').value;
+  const err = m => { $('crErr').textContent = m; $('crErr').hidden = false; };
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(data)) return err('Scegli il giorno.');
+  if(data > TODAY()) return err('Il giorno non può essere nel futuro.');
+  if(!crG) return err('Scegli il grado, da 1 a 5 pallini.');
+  if(!testo) return err('Scrivi la criticità.');
+  const r = { data, turno: crT, grado: crG, testo };
+  $('crSalva').disabled = true;
+  try{
+    if(crEdit) await backend.updCr(crEdit.id, r); else await backend.addCr(r);
+    $('dlgCr').close(); toast(crEdit ? 'Criticità aggiornata' : 'Criticità salvata');
+  }catch(er){ err('Non salvata: ' + (er.message || 'riprova')); }
+  finally{ $('crSalva').disabled = false; }
+});
+$('crDel').onclick = async () => {
+  if(!crEdit || !confirm('Eliminare questa criticità?')) return;
+  try{ await backend.delCr(crEdit.id); $('dlgCr').close(); toast('Criticità eliminata'); }
+  catch(er){ $('crErr').textContent = 'Non eliminata: ' + (er.message || 'riprova'); $('crErr').hidden = false; }
+};
+// Accesso delle responsabili: niente password dell'app (non vedono i conti), solo Criticità.
+function signedInResp(u){
+  me = u; RESP = true; LIM = false; sbloccato = true;
+  view = 'criticita'; calLevel = 'm'; month = TODAY().slice(0, 7);
+  document.body.classList.add('resp');
+  $('acct').textContent = (u.nome || u.email || '?').charAt(0).toUpperCase();
+  $('m-email').textContent = u.email;
+  gate(null); render();
+}
 
 /* ---------- fatture (Incasso1) ---------- */
 // Elenco fornitori: i primi 12, oppure tutti dopo aver toccato "mostra tutti".
@@ -2720,12 +2859,28 @@ function startDemo(){
     updPers: async (id, p) => { PERS = PERS.map(x => x.id === id ? { ...x, ...p } : x); storeSt(); },
     delPers: async id => { PERS = PERS.filter(x => x.id !== id); storeSt(); },
     nomiFerie: async () => ['Anna Rossi', 'Elena Fabbri'],
-    logout: async () => { try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_SP); localStorage.removeItem(KEY_ST); localStorage.removeItem(KEY_FT); localStorage.removeItem('bar-prova-prom'); localStorage.removeItem('bar-prova-catft'); localStorage.removeItem('bar-prova-accesso'); localStorage.removeItem('bar-prova-iva'); }catch(e){} location.href = location.pathname; },
+    logout: async () => { try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_SP); localStorage.removeItem(KEY_ST); localStorage.removeItem(KEY_FT); localStorage.removeItem('bar-prova-prom'); localStorage.removeItem('bar-prova-catft'); localStorage.removeItem('bar-prova-accesso'); localStorage.removeItem('bar-prova-iva'); localStorage.removeItem('bar-prova-cr'); }catch(e){} location.href = location.pathname; },
   };
   { const v = Number(lsGet('bar-prova-iva')); if(lsGet('bar-prova-iva') && Number.isFinite(v)) IVA_INC = v; }
   try{ const b = JSON.parse(lsGet('bar-prova-barra') || 'null'); if(b) aggiornaBarra(b); }catch(e){}
   $('notice').innerHTML = '<div class="banner">Simulazione: dati finti, solo in questo browser, il database vero non viene toccato. "Esci" dal menu in alto a destra chiude la simulazione.</div>';
+  // Criticità finte (?prova&resp apre la simulazione come responsabile)
+  const KEY_CR = 'bar-prova-cr';
+  try{ CR = JSON.parse(lsGet(KEY_CR) || 'null'); }catch(e){ CR = null; }
+  if(!Array.isArray(CR)){
+    const es = [[0, 'mattina', 2, 'Macchina del caffè lenta a scaldare all\'apertura.', 'Anna Rossi'], [1, 'pomeriggio', 4, 'Mancavano due persone al cambio turno, coda lunga al banco per un\'ora.', 'Elena Fabbri'],
+      [2, 'mattina', 1, 'Nessuna criticità, turno tranquillo.', 'Anna Rossi'], [3, 'pomeriggio', 5, 'Frigo delle bibite fermo: merce spostata, chiamato il tecnico.', 'Elena Fabbri'], [5, 'mattina', 3, 'Consegna del latte arrivata in ritardo.', 'Anna Rossi']];
+    CR = es.map(([g, turno, grado, testo, nome], i) => { const d = new Date(); d.setDate(d.getDate() - g); const data = d.toISOString().slice(0, 10);
+      return { id: 'cr' + i, data, turno, grado, testo, nome, email: nome === 'Anna Rossi' ? 'prova@locale' : 'altra@locale', creata: data + 'T' + (turno === 'mattina' ? '11:20' : '18:40') + ':00' }; });
+  }
+  const storeCr = () => { lsSet(KEY_CR, JSON.stringify(CR)); render(); };
+  Object.assign(backend, {
+    addCr: async r => { CR = [...CR, { ...r, id: 'cr' + Math.random().toString(36).slice(2, 9), email: 'prova@locale', nome: 'Prova', creata: new Date().toISOString() }]; storeCr(); },
+    updCr: async (id, r) => { CR = CR.map(c => c.id === id ? { ...c, ...r, aggiornata: new Date().toISOString() } : c); storeCr(); },
+    delCr: async id => { CR = CR.filter(c => c.id !== id); storeCr(); },
+  });
   gate(null);
+  if(new URLSearchParams(location.search).has('resp')) return signedInResp({ email: 'prova@locale', nome: 'Prova' });
   signedIn({ email: 'prova@locale', nome: 'Prova' });
 }
 
@@ -2749,6 +2904,7 @@ async function startFirebase(){
     const stCol = S.collection(db, 'bar_stipendi');
     const ftCol = S.collection(db, 'bar_fatture');
     const persCol = S.collection(db, 'bar_persone');
+    const crCol = S.collection(db, 'bar_criticita');
     const nice = e => new Error(e && e.code === 'permission-denied' ? 'permesso negato' : (e && e.message) || 'controlla la connessione');
     const run = async p => { try{ return await p; }catch(e){ throw nice(e); } };
 
@@ -2758,6 +2914,9 @@ async function startFirebase(){
       addSpesa: r => run(S.addDoc(spCol, { ...r, creata: new Date().toISOString(), da: auth.currentUser.email })),
       updSpesa: (id, r) => run(S.updateDoc(S.doc(spCol, id), { ...r, aggiornata: S.serverTimestamp(), da: auth.currentUser.email })),
       delSpesa: id => run(S.deleteDoc(S.doc(spCol, id))),
+      addCr: r => run(S.addDoc(crCol, { ...r, email: auth.currentUser.email.toLowerCase(), nome: auth.currentUser.displayName || '', creata: new Date().toISOString() })),
+      updCr: (id, r) => run(S.updateDoc(S.doc(crCol, id), { ...r, aggiornata: new Date().toISOString() })),
+      delCr: id => run(S.deleteDoc(S.doc(crCol, id))),
       setTipi: t => run(S.setDoc(tipiDoc, t)),
       addFatture: async list => {
         // A blocchi di 400 (limite Firestore 500 scritture per batch). Id = identificativo SDI: niente doppioni.
@@ -2805,9 +2964,32 @@ async function startFirebase(){
     A.onAuthStateChanged(auth, user => {
       if(unsub){ unsub(); unsub = null; }
       unsubs.forEach(u => u()); unsubs = [];
-      for(const d of ['dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat']) if($(d).open) $(d).close();
-      if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; rsOpen = false; gate('login'); return; }
+      for(const d of ['dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgScad']) if($(d).open) $(d).close();
+      if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; RESP = false; document.body.classList.remove('resp'); rsOpen = false; gate('login'); return; }
       gate('loading', 'Carico gli incassi…');
+      // Criticità: dal server solo le recenti (ultimi due mesi), dalla copia sul dispositivo tutte.
+      const daCr = shiftMonth(TODAY().slice(0, 7), -2) + '-01';
+      const ascoltaCr = (dopo, errore) => {
+        unsubs.push(S.onSnapshot(S.query(crCol, S.where('data', '>=', daCr)), () => {}, errore || (() => {})));
+        unsubs.push(S.onSnapshot(crCol, { source: 'cache' }, q => { CR = q.docs.map(d => ({ ...d.data(), id: d.id })); dopo ? dopo() : renderPresto(); }, () => {}));
+      };
+      // Responsabili (Francesca, Soledad): solo le criticità, niente altri dati.
+      const utente = user;
+      impronta(user.email).then(imp => {
+        if(auth.currentUser !== utente) return;
+        if(RESP_IMPRONTE.includes(imp)){
+          gate('loading', 'Carico le criticità…');
+          let primo = true;
+          ascoltaCr(() => { if(primo){ primo = false; signedInResp({ email: user.email, nome: user.displayName }); } else renderPresto(); },
+            err => gate(err?.code === 'permission-denied' ? 'denied' : 'error', err?.code === 'permission-denied' ? user.email : 'Non riesco a caricare le criticità. Controlla la connessione e riprova.'));
+          // La prima volta su questo dispositivo la copia è vuota: si legge dal server.
+          S.getDocs(S.query(crCol, S.where('data', '>=', daCr))).catch(() => {});
+          return;
+        }
+        ascoltaCr();
+        soci();
+      });
+      function soci(){
       /* Letture ridotte (piano gratuito Firebase: 50.000 letture al giorno, condivise con le altre app).
          Giorni, spese, fatture e stipendi si leggono dalla copia salvata sul dispositivo (gratis); dal server
          si ascoltano in tempo reale solo i dati recenti (dal primo del mese di due mesi fa) e una volta al giorno
@@ -2868,6 +3050,7 @@ async function startFirebase(){
           }, () => {}));
         });
       })();
+      }
     });
   }catch(err){ console.error(err); gate('error', 'Non riesco ad avviare l\'app. Controlla la connessione a internet e riprova.'); }
 }
@@ -2877,7 +3060,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v47';
+const APP_VER = 'bar-v48';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
