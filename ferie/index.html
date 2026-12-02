@@ -1,0 +1,1575 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ferie Cactus</title>
+<meta name="theme-color" content="#1c2230">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ferie">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: banda verde in alto con titolo e schede (Calendario, Le mie richieste, Da decidere), sotto il contenuto della scheda; pulsante "Proponi ferie" fisso; fogli dal basso per giorno e proposta. */
+:root{
+  --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1f27; --muted:#5d6470; --line:#e2e5eb; --soft:#eef0f4;
+  --band:#1c2230; --band-fg:#f3f5f9; --band-muted:#9aa3b5;
+  --accent:#1c2230; --accent-soft:#e9ecf2; --accent-fg:#1c2230; --on-accent:#ffffff;
+  --good:#188046; --good-soft:#e3f3e9; --bad:#c62828; --bad-soft:#fde7e7; --warn:#8a5a00; --warn-soft:#fdf0d3; --pend:#c99700; --pend-fg:#6e5300; --ev:#2f6fd0;
+  --p0:#2f7d5b; --p1:#c0562f; --p2:#3b6fb6; --p3:#a8437f; --p4:#8a7a18; --p5:#6a52b8; --p6:#1f8a99; --p7:#b5435a; --p8:#5d7a2a;
+  --f-display:"Fraunces", Georgia, "Times New Roman", serif;
+  --f-body:"Manrope", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d;
+  --band:#161a22; --band-fg:#eef1f6; --band-muted:#8e97a8;
+  --accent:#e9ecf2; --accent-soft:#262c38; --accent-fg:#e9ecf2; --on-accent:#12151c;
+  --good:#43b97a; --good-soft:#13291c; --bad:#f07070; --bad-soft:#3a1818; --warn:#f0c15f; --warn-soft:#382a10; --pend:#f2c94c; --pend-fg:#f2c94c; --ev:#6fa0ee;
+  --p0:#5cc095; --p1:#ec8a62; --p2:#79a4e6; --p3:#df7fb6; --p4:#cfbf55; --p5:#a591ea; --p6:#5cc3d1; --p7:#ea8196; --p8:#9fc05e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1115; --surface:#181b22; --fg:#e9ecf2; --muted:#9aa1ae; --line:#2a2f3a; --soft:#20242d;
+  --band:#161a22; --band-fg:#eef1f6; --band-muted:#8e97a8;
+  --accent:#e9ecf2; --accent-soft:#262c38; --accent-fg:#e9ecf2; --on-accent:#12151c;
+  --good:#43b97a; --good-soft:#13291c; --bad:#f07070; --bad-soft:#3a1818; --warn:#f0c15f; --warn-soft:#382a10; --pend:#f2c94c; --pend-fg:#f2c94c; --ev:#6fa0ee;
+  --p0:#5cc095; --p1:#ec8a62; --p2:#79a4e6; --p3:#df7fb6; --p4:#cfbf55; --p5:#a591ea; --p6:#5cc3d1; --p7:#ea8196; --p8:#9fc05e; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--band)}
+button,input,textarea{font:inherit;color:inherit}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--band);color:var(--band-fg);box-shadow:0 6px 18px -12px rgba(0,0,0,.55)}
+header .wrap{padding-block:14px 0;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-family:var(--f-display);font-weight:700;font-size:1.45rem;margin:0;letter-spacing:-.01em}
+h1 small{font-family:var(--f-body);font-size:.75rem;font-weight:600;color:var(--band-muted);margin-left:6px;letter-spacing:0}
+.acct{width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:var(--band-fg);font-weight:700;cursor:pointer;display:grid;place-items:center}
+.acct:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-inline:-4px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:0;background:transparent;color:var(--band-muted);font-weight:600;font-size:.9rem;padding:10px 12px 12px;cursor:pointer;border-bottom:3px solid transparent;display:inline-flex;gap:6px;align-items:center}
+@media (max-width:480px){.tab{padding:10px 8px 12px;font-size:.86rem}}
+.tab[aria-selected="true"]{color:var(--band-fg);border-bottom-color:var(--band-fg)}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--pend);color:#1b1f27;font-size:.72rem;font-weight:700;display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
+main .wrap{padding-block:14px 120px}
+.banner{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:.85rem;background:var(--warn-soft);color:var(--warn)}
+
+/* calendario */
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.monthbar h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0;text-transform:capitalize;white-space:nowrap;min-width:0}
+@media (max-width:420px){.monthbar h2{font-size:1.05rem}.monthbar .txt-btn{padding:0 9px}.monthbar .icon-btn{width:34px}.monthbar .nav{gap:4px}}
+.monthbar .txt-btn{white-space:nowrap}
+.mlbl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;margin-left:-6px;border-radius:10px}
+.mlbl::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px)}
+.mlbl:hover{background:var(--soft)}
+.mlbl:focus-visible{outline:2px solid var(--accent)}
+.mlbl.top::after{display:none}
+.grid{touch-action:pan-y}
+/* vista anno: 12 mesi in piccolo */
+.grid.yr{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:520px){.grid.yr{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:760px){.grid.yr{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mese{box-sizing:border-box;min-width:0;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 6px 6px;display:block}
+.mese:hover{border-color:var(--muted)}
+.mese:focus-visible{outline:2px solid var(--accent)}
+.mese.cur{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mese h4{margin:0 0 4px 4px;font-size:.85rem;text-transform:capitalize;font-family:var(--f-display)}
+.mese .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.mese .md{font-size:.6rem;font-weight:600;text-align:center;line-height:1.7;border-radius:4px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mese .md.c{background:color-mix(in srgb,var(--good) 30%,transparent);color:var(--fg)}
+.mese .md.p{background:color-mix(in srgb,var(--pend) 30%,transparent);color:var(--fg)}
+.mese .md.e{box-shadow:inset 0 -2px 0 var(--ev)}
+.mese .md.h{color:var(--bad);font-weight:800}
+.mese .md.t{outline:1.5px solid var(--accent);outline-offset:-1px}
+/* vista anni */
+.grid.yrs{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (min-width:620px){.grid.yrs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ybox{box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 10px;text-align:center}
+.ybox b{display:block;font-family:var(--f-display);font-size:1.35rem;font-variant-numeric:tabular-nums}
+.ybox span{font-size:.72rem;color:var(--muted);font-weight:600}
+.ybox:hover{border-color:var(--muted)}
+.ybox:focus-visible{outline:2px solid var(--accent)}
+.ybox.sel{border-color:var(--muted)}
+.ybox.cur{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.calhint{font-size:.75rem;color:var(--muted);margin:8px 0 0}
+.nav{display:flex;gap:6px}
+.icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;display:grid;place-items:center;font-size:1.1rem}
+.txt-btn{height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;font-size:.85rem}
+.icon-btn:focus-visible,.txt-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.dow{font-size:.72rem;font-weight:700;color:var(--muted);text-align:center;padding:2px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.day{min-height:78px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px 3px 5px;cursor:pointer;display:flex;flex-direction:column;gap:2px;text-align:left;overflow:hidden}
+.day:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.day.out{opacity:.4}
+.day .n{font-size:.78rem;font-weight:700;padding-left:3px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.day.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.day.today .n{color:var(--accent-fg)}
+.day.past .n{opacity:.6}
+.who{font-size:.66rem;font-weight:700;line-height:1.25;padding:1px 4px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);border-left:3px solid var(--c)}
+.who.prop{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 12%,transparent) 0 4px,transparent 4px 8px);border:1px dashed var(--c);border-left-width:3px}
+.who.ev{color:#fff;background:var(--c);border-left-color:color-mix(in srgb,var(--c) 70%,#000)}
+:root[data-theme="dark"] .who.ev{color:#0f1511}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .who.ev{color:#0f1511}}
+.evnote{white-space:pre-wrap}
+.more{font-size:.65rem;color:var(--muted);font-weight:700;padding-left:4px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:.78rem;color:var(--muted);align-items:center}
+.legend .who{display:inline-block;font-size:.72rem}
+@media (min-width:700px){ .day{min-height:96px;padding:6px 5px} .who{font-size:.72rem} }
+
+/* schede richieste */
+.section-h{font-family:var(--f-display);font-weight:600;font-size:1.15rem;margin:18px 0 8px}
+.section-h:first-child{margin-top:4px}
+.sub{color:var(--muted);font-size:.85rem;margin:-4px 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.person{display:flex;align-items:center;gap:8px;font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.range{font-weight:700;font-size:1rem;margin-top:4px}
+.meta{color:var(--muted);font-size:.8rem;margin-top:2px}
+.pill{flex:none;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.pill.proposta{background:color-mix(in srgb,var(--pend) 20%,var(--surface));color:var(--pend-fg)}
+.pill.confermata{background:var(--good-soft);color:var(--good)}
+.pill.rifiutata{background:var(--bad-soft);color:var(--bad)}
+.note{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:.86rem;white-space:pre-wrap}
+.note b{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:2px}
+.overlap{margin-top:10px;font-size:.84rem}
+.overlap.none{color:var(--good)}
+.overlap ul{margin:4px 0 0;padding-left:18px}
+.overlap.some{color:var(--warn)}
+.overlap li span{color:var(--fg)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.btn{height:42px;padding:0 16px;border-radius:11px;border:0;background:var(--band);color:var(--band-fg);font-weight:700;cursor:pointer}
+.btn.ok{background:var(--good);color:#fff}
+.btn.no{background:var(--bad-soft);color:var(--bad)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--fg)}
+.btn.accent{background:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.motivo{flex:1 1 220px;height:42px;padding:0 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);font-size:16px;min-width:0}
+.empty{text-align:center;color:var(--muted);padding:34px 12px;background:var(--surface);border:1px dashed var(--line);border-radius:14px}
+.empty b{display:block;color:var(--fg);font-size:1rem;margin-bottom:4px}
+details.decise{margin-top:18px}
+details.decise summary{cursor:pointer;font-weight:700;color:var(--muted);padding:6px 0}
+.calwarn{color:var(--warn);font-size:.8rem;font-weight:600}
+
+/* pulsante proponi */
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:6;height:54px;padding:0 20px 0 16px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:.98rem;cursor:pointer;box-shadow:0 10px 24px -10px rgba(0,0,0,.5);display:flex;align-items:center;gap:8px}
+.fab svg{width:22px;height:22px}
+.fab:focus-visible{outline:3px solid var(--band);outline-offset:3px}
+
+/* fogli */
+.sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet .scrim{position:absolute;inset:0;background:rgba(0,0,0,.42)}
+.panel{position:relative;width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:18px 18px max(20px,env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px -10px rgba(0,0,0,.4)}
+@media (min-width:700px){ .sheet{align-items:center} .panel{border-radius:20px} }
+.panel h3{font-family:var(--f-display);font-weight:600;font-size:1.25rem;margin:0 0 4px}
+.panel .x{position:absolute;right:12px;top:12px;width:36px;height:36px;border-radius:50%;border:0;background:var(--soft);cursor:pointer;font-size:20px;line-height:1}
+.field{display:flex;flex-direction:column;gap:5px;margin-top:14px}
+.field label{font-size:.8rem;font-weight:700;color:var(--muted)}
+.field input,.field textarea{width:100%;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+.field textarea{min-height:84px;resize:vertical}
+.field input:focus-visible,.field textarea:focus-visible,.motivo:focus-visible{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:.78rem;color:var(--muted)}
+.err{color:var(--bad);font-size:.85rem;margin-top:10px}
+.daylist{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.daylist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
+.daylist li:has(.dayitem){padding:0}
+.dayitem{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:left}
+.dayitem:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.dayitem:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+.todo{color:var(--pend-fg);background:color-mix(in srgb,var(--pend) 20%,var(--surface));padding:1px 7px;border-radius:999px;font-size:.75rem}
+.linkback{border:0;background:transparent;color:var(--muted);font-weight:700;font-size:.85rem;padding:0 0 6px;cursor:pointer}
+.day .who[data-id]{cursor:pointer}
+.day .who[data-id]:hover{filter:brightness(1.15)}
+.panel .card{margin-bottom:0}
+/* festività e periodi bloccati sul calendario */
+
+/* mese stile Google Calendar: settimane larghe, barre continue sui giorni consecutivi */
+.cal{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:pan-y}
+.cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.cal-dow .dow{padding:7px 0 6px;font-size:.68rem}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:2px;min-height:72px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.wk:last-child{border-bottom:0}
+@media (min-width:700px){.wk{min-height:104px}}
+.cell{grid-row:1 / -1;border:0;border-right:1px solid var(--line);background:transparent;padding:4px 0 0;margin:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;text-align:center}
+.cell:nth-child(7){border-right:0}
+.cell:hover{background:var(--soft)}
+.cell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.cell .n{font-size:.78rem;font-weight:700;width:24px;height:24px;line-height:24px;border-radius:50%;font-variant-numeric:tabular-nums;color:var(--fg)}
+.cell.out .n{color:var(--muted);opacity:.55}
+.cell.out{background:color-mix(in srgb,var(--soft) 60%,transparent)}
+.cell.today .n{background:var(--accent);color:var(--on-accent)}
+.cell.hol{background:color-mix(in srgb,var(--bad) 8%,var(--surface))}
+.cell.hol .n{color:var(--bad)}
+.cell.today.hol .n{background:var(--bad);color:#fff}
+.cell.blk{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 14%,transparent) 0 5px,transparent 5px 11px)}
+.cell .tag{display:none}
+.bar{position:relative;z-index:1;align-self:center;margin:0 2px;height:20px;line-height:20px;padding:0 5px;border-radius:6px;font-size:.72rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;min-width:0}
+.bar.c{background:var(--good);color:#fff}
+.bar.p{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--pend) 26%,var(--surface)) 0 5px,color-mix(in srgb,var(--pend) 10%,var(--surface)) 5px 10px);color:var(--pend-fg);box-shadow:inset 0 0 0 1.5px var(--pend)}
+.bar.e{background:var(--ev);color:#fff}
+.bar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}
+.bar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.bar:hover{filter:brightness(1.08)}
+.wk .more{position:relative;z-index:1;pointer-events:none;align-self:center;font-size:.68rem;font-weight:700;color:var(--muted);padding-left:6px}
+:root[data-theme="dark"] .bar.c,:root[data-theme="dark"] .bar.e{color:#0f1115}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bar.c,:root:not([data-theme="light"]) .bar.e{color:#0f1115}}
+@media (min-width:700px){.cell{align-items:flex-start;padding:4px 0 0 6px}.cell .tag{display:block;max-width:100%;font-size:.62rem;font-weight:700;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px 0 2px}.cell .tag.h{color:var(--bad)}.cell{flex-direction:row;align-items:flex-start;justify-content:flex-start}}
+.legend .bar{display:inline-block;height:18px;line-height:18px;margin:0 4px 0 0;vertical-align:middle;cursor:default;font-size:.68rem}
+/* Colori uguali per tutti: giallo = in attesa, verde = confermate, rosso = festività, grigio a righe = bloccato */
+.day.hol{background-color:color-mix(in srgb,var(--bad) 13%,var(--surface));border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.day.hol .n{color:var(--bad)}
+.day .tag{font-size:.6rem;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:3px;color:var(--muted)}
+.day .tag.h{color:var(--bad)}
+.day .tag.b{color:var(--muted)}
+.day.blk{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 16%,transparent) 0 5px,transparent 5px 11px)}
+.legend .sw{display:inline-block;width:22px;height:14px;border-radius:4px;vertical-align:-2px;border:1px solid var(--line);background-color:var(--surface)}
+.legend .sw.blk{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 30%,transparent) 0 4px,transparent 4px 8px)}
+.legend .sw.hol{background-color:color-mix(in srgb,var(--bad) 12%,var(--surface));border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.dayinfo{margin:8px 0 0;padding:8px 10px;border-radius:10px;font-size:.86rem;font-weight:600}
+.dayinfo.h{background:var(--bad-soft);color:var(--bad)}
+.dayinfo.b{background:var(--warn-soft);color:var(--warn)}
+/* modulo */
+.field select{width:100%;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);font:inherit;font-size:16px;color:var(--fg)}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:.9rem;cursor:pointer}
+.check input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--good);flex:none}
+.blocked-warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:.86rem;font-weight:600}
+/* riepilogo giorni */
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.stat{flex:1 1 130px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:1.6rem;font-family:var(--f-display);font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{font-size:.8rem;color:var(--muted);font-weight:600}
+/* gestione */
+.yearbar{display:flex;align-items:center;gap:8px;margin:-2px 0 10px}
+.yearbar b{font-variant-numeric:tabular-nums;min-width:48px;text-align:center}
+.tbl{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:.9rem}
+.tbl th,.tbl td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+.tbl th{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .role{font-size:.72rem;color:var(--muted);font-weight:600}
+.stat.pick{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.stat.pick:hover{border-color:var(--muted)}
+.stat.pick.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.stat.pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mie-lista .daylist{margin:6px 0 0}
+.chart{display:flex;align-items:flex-end;gap:6px;height:190px;padding:12px 10px 8px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.chart .col{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+.chart .stack{width:100%;max-width:34px;flex:0 1 auto;height:calc(100% - 38px);display:flex;flex-direction:column;justify-content:flex-end}
+.chart .stack i{display:block;width:100%}
+.chart .stack i:first-child{border-radius:6px 6px 0 0}
+.chart .v{font-size:.78rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.chart .v small{font-size:.65rem;font-weight:700;color:var(--pend-fg);margin-left:1px}
+.chart .n{font-size:.66rem;font-weight:700;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sf{background:var(--good)}
+.sp{background:color-mix(in srgb,var(--good) 45%,var(--surface))}
+.sa{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--pend) 55%,var(--surface)) 0 4px,color-mix(in srgb,var(--pend) 25%,var(--surface)) 4px 8px)}
+.chart-key{display:flex;gap:14px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin:8px 2px 0}
+.chart-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+.rie{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
+.rie summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px}
+.rie summary::-webkit-details-marker{display:none}
+.rie .who-col{flex:1;min-width:0}
+.rie .who-col .meta{display:block;margin-top:2px}
+.rie .tot{text-align:right;font-variant-numeric:tabular-nums;line-height:1.1}
+.rie .tot b{font-size:1.4rem;font-family:var(--f-display)}
+.rie .tot span{display:block;font-size:.72rem;color:var(--muted);font-weight:600}
+.rie .chev{color:var(--muted);transition:transform .15s}
+.rie[open] .chev{transform:rotate(90deg)}
+.rie ul{list-style:none;margin:0;padding:0 14px 10px;border-top:1px solid var(--line)}
+.rie li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);font-size:.88rem}
+.rie li:last-child{border-bottom:0}
+.rie li .st{color:var(--muted);font-size:.8rem;white-space:nowrap}
+.rie li .st.att{color:var(--warn)}
+.rie li .st.done{color:var(--good)}
+.rowform{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.rowform input{padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);font-size:16px;min-width:0}
+.rowform .full{grid-column:1/-1}
+.person-row{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.person-row:last-child{border-bottom:0}
+.person-row input{flex:1 1 auto;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid transparent;background:transparent;font-weight:700;font-size:15px}
+.person-row input:hover,.person-row input:focus{border-color:var(--line);background:var(--bg)}
+.person-row .em{font-size:.78rem;color:var(--muted);word-break:break-all}
+.person-row .who-col{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.list-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mini{height:34px;padding:0 10px;border-radius:9px;font-size:.8rem}
+.daylist .person{font-weight:700}
+.menu-email{color:var(--muted);font-size:.86rem;margin:2px 0 14px;word-break:break-all}
+.menu-btns{display:flex;flex-direction:column;gap:8px}
+
+/* accesso */
+.gate{position:fixed;inset:0;z-index:30;background:var(--band);color:var(--band-fg);display:grid;place-items:center;padding:24px;text-align:center}
+.gate > div{max-width:380px}
+.gate h2{font-family:var(--f-display);font-size:1.7rem;margin:0 0 8px}
+.gate p{color:var(--band-muted);margin:0 0 20px}
+.gate .btn{background:var(--accent);color:var(--on-accent);height:48px;padding:0 22px}
+.gate .err{color:#ffb4ab}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;background:var(--fg);color:var(--bg);padding:11px 16px;border-radius:12px;font-size:.88rem;font-weight:600;max-width:calc(100% - 32px);box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+.offline{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--warn-soft);color:var(--warn);font-size:.8rem;text-align:center;padding:6px 12px max(6px,env(safe-area-inset-bottom,0px))}
+/* Sezione del gestionale Cactus Cafe: niente titolo dell'app (c'è quello del gestionale), restano le schede;
+   schermata d'apertura senza nome dell'app. */
+.dentro header .top{display:none}
+.dentro .gate,.dentro #gate{background:var(--bg);color:var(--muted)}
+.dentro .gate h2{display:none}
+.dentro body::before{background:var(--bg)}
+</style>
+<script>
+/* Sezione del gestionale Cactus Cafe: si apre solo dentro il gestionale (aperta da sola rimanda lì). */
+document.documentElement.classList.add('dentro');
+if(window.top === window.self) location.replace('../' + (location.search.includes('prova') ? '?prova' : ''));
+</script>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Ferie <small id="roleLbl"></small></h1>
+      <button class="acct" id="acct" type="button" aria-label="Account">?</button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="cal" aria-selected="true">Calendario</button>
+      <button class="tab" role="tab" data-tab="mie" aria-selected="false">Le mie</button>
+      <button class="tab" role="tab" data-tab="dec" aria-selected="false" id="tabDec" hidden>Da decidere <span class="badge" id="decCount" hidden>0</span></button>
+      <button class="tab" role="tab" data-tab="rie" aria-selected="false" id="tabRie" hidden>Riepilogo</button>
+      <button class="tab" role="tab" data-tab="ges" aria-selected="false" id="tabGes" hidden>Gestione</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div id="notice"></div>
+
+    <section id="v-cal">
+      <div class="monthbar">
+        <h2><button class="mlbl" id="monthLbl" type="button"></button></h2>
+        <div class="nav">
+          <button class="txt-btn" id="addEvBtn" type="button" hidden>+ Evento</button>
+          <button class="txt-btn" id="todayBtn" type="button">Oggi</button>
+          <button class="icon-btn" id="prevBtn" type="button" aria-label="Mese precedente">‹</button>
+          <button class="icon-btn" id="nextBtn" type="button" aria-label="Mese successivo">›</button>
+        </div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <p class="calhint" id="calHint" hidden></p>
+      <div class="legend" id="legend">
+        <span><span class="bar c">Nome</span>ferie confermate</span>
+        <span><span class="bar p">Nome</span><span id="legendProp">tua proposta in attesa</span></span>
+        <span><span class="bar e">Evento</span>evento</span>
+        <span><span class="sw hol"></span> festività</span>
+        <span><span class="sw blk"></span> periodo bloccato</span>
+      </div>
+    </section>
+
+    <section id="v-mie" hidden></section>
+    <section id="v-dec" hidden></section>
+    <section id="v-rie" hidden></section>
+    <section id="v-ges" hidden></section>
+  </div>
+</main>
+
+<button class="fab" id="fab" type="button" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  Proponi ferie
+</button>
+
+<!-- foglio: giorno -->
+<div class="sheet" id="daySheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="dayTitle">
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+    <h3 id="dayTitle"></h3>
+    <div id="dayInfo"></div>
+    <ul class="daylist" id="dayList"></ul>
+    <div class="actions"><button class="btn accent" id="dayPropose" type="button">Proponi ferie da questo giorno</button><button class="btn ghost" id="dayEvent" type="button" hidden>Aggiungi evento</button></div>
+  </div>
+</div>
+
+<!-- foglio: un evento -->
+<div class="sheet" id="evSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="evTitle">
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+    <button class="linkback" id="evBack" type="button" hidden>‹ Torna al giorno</button>
+    <h3 id="evTitle"></h3>
+    <div id="evBody" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- foglio: nuovo evento (titolari) -->
+<div class="sheet" id="evFormSheet" hidden>
+  <div class="scrim" data-close></div>
+  <form class="panel" id="evForm" role="dialog" aria-modal="true" aria-labelledby="evFormTitle" novalidate>
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+    <h3 id="evFormTitle">Nuovo evento</h3>
+    <p class="hint">Lo vedono tutti nell'app e va anche nel Google Calendar "Ferie / Eventi".</p>
+    <div class="field"><label for="eTit">Titolo</label><input id="eTit" maxlength="120" placeholder="Es. Serata tiki, cambio turno Kelly / Alice" required></div>
+    <div class="row2">
+      <div class="field"><label for="eDal">Dal</label><input type="date" id="eDal" required></div>
+      <div class="field"><label for="eAl">Al (compreso)</label><input type="date" id="eAl" required></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="eOra">Ora inizio (facoltativa)</label><input type="time" id="eOra"></div>
+      <div class="field"><label for="eOraF">Ora fine (facoltativa)</label><input type="time" id="eOraF"></div>
+    </div>
+    <div class="field"><label for="eNote">Note (facoltative, le vedono tutti)</label><textarea id="eNote" maxlength="1000" placeholder="Dettagli, chi c'è, cosa portare…"></textarea></div>
+    <p class="err" id="evErr" hidden></p>
+    <div class="actions"><button class="btn accent" type="submit" id="evSend">Aggiungi evento</button><button class="btn ghost" type="button" data-close>Annulla</button></div>
+  </form>
+</div>
+
+<!-- foglio: una ferie -->
+<div class="sheet" id="reqSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="reqTitle">
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+    <button class="linkback" id="reqBack" type="button" hidden>‹ Torna al giorno</button>
+    <h3 id="reqTitle"></h3>
+    <div id="reqBody" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- foglio: proposta -->
+<div class="sheet" id="propSheet" hidden>
+  <div class="scrim" data-close></div>
+  <form class="panel" id="propForm" role="dialog" aria-modal="true" aria-labelledby="propTitle" novalidate>
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+    <h3 id="propTitle">Proponi un periodo di ferie</h3>
+    <p class="hint" id="propWed"></p>
+    <div class="field" id="fChiBox" hidden><label for="fChi">Per chi</label><select id="fChi"></select></div>
+    <div class="row2">
+      <div class="field"><label for="fDal">Dal</label><input type="date" id="fDal" required></div>
+      <div class="field"><label for="fAl">Al (compreso)</label><input type="date" id="fAl" required></div>
+    </div>
+    <div class="blocked-warn" id="propBlocked" hidden></div>
+    <div class="overlap" id="propOverlap" hidden></div>
+    <label class="check" id="fConfBox" hidden><input type="checkbox" id="fConf" checked><span><b>Già confermate</b><br><span class="hint">Vanno subito nel Google Calendar. Nessuna mail: la mail parte solo quando confermate una proposta in attesa.</span></span></label>
+    <div class="field">
+      <label for="fNota" id="fNotaLbl">Nota per i titolari (facoltativa)</label>
+      <textarea id="fNota" maxlength="1000" placeholder="Es. matrimonio di mia sorella, posso spostare di qualche giorno…"></textarea>
+      <span class="hint">La leggono solo i titolari, i colleghi non la vedono.</span>
+    </div>
+    <p class="err" id="propErr" hidden></p>
+    <div class="actions"><button class="btn accent" type="submit" id="propSend">Invia proposta</button><button class="btn ghost" type="button" data-close>Annulla</button></div>
+  </form>
+</div>
+
+<!-- foglio: modifica date di una ferie -->
+<div class="sheet" id="editSheet" hidden>
+  <div class="scrim" data-close></div>
+  <form class="panel" id="editForm" role="dialog" aria-modal="true" aria-labelledby="editTitle" novalidate>
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+    <button class="linkback" id="editBack" type="button">‹ Torna alla ferie</button>
+    <h3 id="editTitle">Modifica date</h3>
+    <p class="hint" id="editHint"></p>
+    <div class="row2">
+      <div class="field"><label for="mDal">Dal</label><input type="date" id="mDal" required></div>
+      <div class="field"><label for="mAl">Al (compreso)</label><input type="date" id="mAl" required></div>
+    </div>
+    <div class="blocked-warn" id="mBlocked" hidden></div>
+    <div class="overlap" id="mOverlap" hidden></div>
+    <p class="err" id="mErr" hidden></p>
+    <div class="actions"><button class="btn accent" type="submit" id="mSend">Salva le nuove date</button><button class="btn ghost" type="button" data-close>Annulla</button></div>
+  </form>
+</div>
+
+<!-- foglio: account -->
+<div class="sheet" id="menuSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+    <h3 id="menuTitle">Account</h3>
+    <p class="menu-email" id="m-email"></p>
+    <div class="menu-btns">
+      <button class="btn ghost" id="demoRole" type="button" hidden>Cambia ruolo (prova)</button>
+      <button class="btn ghost" id="logoutBtn" type="button">Esci</button>
+    </div>
+  </div>
+</div>
+
+<div class="gate" id="gate">
+  <div id="gate-loading"><h2>Ferie</h2><p id="gate-loading-msg">Apro il calendario…</p></div>
+  <div id="gate-login" hidden>
+    <h2>Ferie</h2>
+    <p>Accedi con il tuo account Google per vedere il calendario e proporre le tue ferie.</p>
+    <button class="btn" id="loginBtn" type="button">Accedi con Google</button>
+    <p class="err" id="gate-login-err" hidden></p>
+  </div>
+  <div id="gate-denied" hidden>
+    <h2>Accesso non abilitato</h2>
+    <p>L'account <b id="gate-email"></b> non è tra quelli abilitati. Chiedi ai titolari di aggiungerlo, oppure entra con un altro account.</p>
+    <button class="btn" id="switchBtn" type="button">Usa un altro account</button>
+  </div>
+  <div id="gate-error" hidden>
+    <h2>Qualcosa non va</h2>
+    <p id="gate-error-msg">Il calendario non è raggiungibile.</p>
+    <button class="btn" type="button" onclick="location.reload()">Riprova</button>
+  </div>
+</div>
+
+<div class="offline" id="offline" hidden>Sei senza internet: quello che vedi potrebbe non essere aggiornato.</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module">
+/* ---------- impostazioni ---------- */
+// Calendario Google condiviso dove vanno le ferie confermate ("Calendario Ferie / Eventi").
+const CALENDAR_ID = '485f83f667e06b8fb7c089096f1d001d41afa4b7b256ad2b696866a70d862a8d@group.calendar.google.com';
+
+/* ---------- utilità ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const TODAY = () => iso(new Date());
+const nDays = r => Math.round((parse(r.al) - parse(r.dal)) / 864e5) + 1;
+const fDay = new Intl.DateTimeFormat('it-IT', { weekday:'short', day:'numeric', month:'short' });
+const fLong = new Intl.DateTimeFormat('it-IT', { weekday:'long', day:'numeric', month:'long' });
+const fMonth = new Intl.DateTimeFormat('it-IT', { month:'long', year:'numeric' });
+const fWhen = new Intl.DateTimeFormat('it-IT', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+const rangeTxt = r => r.dal === r.al ? fDay.format(parse(r.dal)) : `${fDay.format(parse(r.dal))} → ${fDay.format(parse(r.al))}${parse(r.al).getFullYear() !== new Date().getFullYear() ? ' ' + parse(r.al).getFullYear() : ''}`;
+const giorni = n => n === 1 ? '1 giorno' : `${n} giorni`;
+// Giorni di ferie: tutti i giorni del periodo, comprese le festività che ci cadono dentro.
+// Una festività fuori dalle ferie di qualcuno non conta per nessuno.
+const daysTxt = r => giorni(nDays(r));
+const overlaps = (a, b) => a.dal <= b.al && b.dal <= a.al;
+const firstName = s => String(s || '').trim().split(/\s+/)[0] || '?';
+const statoCol = r => r.stato === 'confermata' ? 'var(--good)' : r.stato === 'proposta' ? 'var(--pend)' : 'var(--muted)';
+const colorOf = key => { let h = 0; for(const ch of String(key)) h = (h*31 + ch.charCodeAt(0)) >>> 0; return `var(--p${h % 9})`; };
+const cap = s => s.replace(/^./, c => c.toUpperCase());
+function nextWednesday(){
+  const d = new Date(); const diff = (3 - d.getDay() + 7) % 7; d.setDate(d.getDate() + diff);
+  return `nella riunione di ${fLong.format(d)}${diff === 0 ? ' (oggi)' : ''}`;
+}
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4200); }
+const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
+
+/* ---------- festività nazionali ---------- */
+const HOL_CACHE = {};
+function festivita(y){
+  if(HOL_CACHE[y]) return HOL_CACHE[y];
+  // Pasqua (algoritmo di Gauss/Meeus)
+  const a = y % 19, b = Math.floor(y/100), c = y % 100, d = Math.floor(b/4), e = b % 4, f = Math.floor((b+8)/25), g = Math.floor((b-f+1)/3);
+  const h = (19*a + b - d - g + 15) % 30, i = Math.floor(c/4), k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 22*l)/451);
+  const pasqua = iso(new Date(y, Math.floor((h + l - 7*m + 114)/31) - 1, ((h + l - 7*m + 114) % 31) + 1));
+  const map = {
+    [`${y}-01-01`]:'Capodanno', [`${y}-01-06`]:'Epifania', [pasqua]:'Pasqua', [addDays(pasqua, 1)]:'Pasquetta',
+    [`${y}-04-25`]:'Liberazione', [`${y}-05-01`]:'Festa del Lavoro', [`${y}-06-02`]:'Festa della Repubblica',
+    [`${y}-08-15`]:'Ferragosto', [`${y}-11-01`]:'Ognissanti', [`${y}-12-08`]:'Immacolata', [`${y}-12-25`]:'Natale', [`${y}-12-26`]:'Santo Stefano',
+  };
+  if(y >= 2026) map[`${y}-10-04`] = 'San Francesco';
+  return HOL_CACHE[y] = map;
+}
+const holiday = s => festivita(+s.slice(0, 4))[s] || '';
+
+/* ---------- stato ---------- */
+let R = [];          // richieste
+let NOTE = {};       // id richiesta -> testo nota
+let STAFF = {};      // email -> { nome, ruolo }
+let BLOCCHI = [];    // periodi bloccati { id, dal, al, motivo }
+let EVENTI = [];     // eventi { id, titolo, dal, al, ora, oraFine, note, eventoId }
+let me = null;       // { uid, email, nome }
+let admin = false;
+let backend = null;
+let tab = 'cal';
+let month = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+let dayOpen = null;
+let gesYear = new Date().getFullYear();
+
+const nomeDi = (email, riserva) => STAFF[email]?.nome || riserva || String(email || '').split('@')[0];
+const nm = r => nomeDi(r.email, r.nome);
+const isMine = r => r.email === me?.email;
+const visibleOnCal = r => r.stato === 'confermata' || (r.stato === 'proposta' && (admin || isMine(r)));
+const blocchiIn = r => BLOCCHI.filter(b => overlaps(b, r)).sort((a, b) => a.dal.localeCompare(b.dal));
+const bloccoTxt = b => `${b.motivo || 'Periodo bloccato'} (${rangeTxt(b)})`;
+// Giorni di ferie di una richiesta che cadono in un certo anno (festività dentro il periodo comprese).
+function giorniNellAnno(r, y){
+  const a = r.dal > `${y}-01-01` ? r.dal : `${y}-01-01`, b = r.al < `${y}-12-31` ? r.al : `${y}-12-31`;
+  return a > b ? 0 : nDays({ dal: a, al: b });
+}
+function conteggio(email, y){
+  let conf = 0, att = 0;
+  R.filter(r => r.email === email).forEach(r => { const n = giorniNellAnno(r, y); if(r.stato === 'confermata') conf += n; else if(r.stato === 'proposta') att += n; });
+  return { conf, att };
+}
+
+/* ---------- schede ---------- */
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { if(b.dataset.tab === tab) return; tabHist.push(tab); navPush(); setTab(b.dataset.tab); });
+function setTab(t){
+  tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  ['cal','mie','dec','rie','ges'].forEach(v => $('v-'+v).hidden = v !== t);
+  salvaVista();
+  document.querySelector(`.tab[data-tab="${t}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  render();
+}
+
+/* ---------- tasto "indietro" (Android): torna indietro dentro l'app invece di chiuderla ---------- */
+// Ogni foglio aperto o scheda cambiata aggiunge un passo alla cronologia; "indietro" lo annulla.
+const tabHist = [];
+let navQuiet = false;
+function navPush(){ if(!navQuiet) history.pushState({ ferie: 1 }, ''); }
+function goBack(){
+  navQuiet = true;
+  try{
+    const open = [...document.querySelectorAll('.sheet')].find(s => !s.hidden);
+    if(open){
+      if(open.id === 'reqSheet' && !$('reqBack').hidden) $('reqBack').onclick();
+      else if(open.id === 'evSheet' && !$('evBack').hidden) $('evBack').onclick();
+      else if(open.id === 'editSheet' && !$('editBack').hidden) $('editBack').onclick();
+      else closeSheets();
+      return true;
+    }
+    if(!$('gate').hidden) return false;
+    if(tab === 'cal' && calLevel !== 'm'){ zoomIn(null); return true; }
+    while(tabHist.length){
+      const t = tabHist.pop();
+      if(t !== tab && (admin || (t !== 'dec' && t !== 'rie' && t !== 'ges'))){ setTab(t); return true; }
+    }
+    if(tab !== 'cal'){ setTab('cal'); return true; }
+    return false;
+  } finally { navQuiet = false; }
+}
+addEventListener('popstate', () => {
+  // Niente da chiudere nell'app: lascio proseguire l'indietro (passi vecchi o uscita dall'app).
+  if(!goBack() && history.state?.ferie) history.back();
+});
+
+function render(){
+  if(!me) return;
+  $('roleLbl').textContent = admin ? 'titolari' : '';
+  $('tabDec').hidden = !admin; $('tabRie').hidden = !admin; $('tabGes').hidden = !admin;
+  $('legendProp').textContent = admin ? 'proposta in attesa' : 'tua proposta in attesa';
+  $('fab').lastChild.textContent = admin ? ' Segna ferie' : ' Proponi ferie';
+  const pend = R.filter(r => r.stato === 'proposta');
+  $('decCount').hidden = !pend.length; $('decCount').textContent = pend.length;
+  if(tab === 'cal') renderCal();
+  if(tab === 'mie') renderMie();
+  if(tab === 'dec') renderDec();
+  if(tab === 'rie') renderRie();
+  if(tab === 'ges') renderGes();
+  if(dayOpen && !$('daySheet').hidden) openDay(dayOpen);
+  if(reqOpen && !$('reqSheet').hidden) openReq(reqOpen);
+  if(evOpen && !$('evSheet').hidden) openEv(evOpen);
+  $('addEvBtn').hidden = !admin;
+}
+
+/* ---------- calendario ---------- */
+// Tre livelli come Google Calendar: mese → anno (12 mesi) → anni. Si cambia toccando il titolo o pizzicando con due dita.
+let calLevel = 'm';
+let yearsStart = new Date().getFullYear() - 5;
+
+// Quando ricarichi la pagina resti dove eri (scheda, mese, vista anno/anni). Si azzera chiudendo l'app.
+const VISTA_KEY = 'ferie-vista';
+function salvaVista(){ try{ sessionStorage.setItem(VISTA_KEY, JSON.stringify({ tab, m: iso(month), l: calLevel, ys: yearsStart, gy: gesYear })); }catch(e){} }
+(() => {
+  try{
+    const v = JSON.parse(sessionStorage.getItem(VISTA_KEY) || 'null');
+    if(!v) return;
+    if(['cal','mie','dec','rie','ges'].includes(v.tab)) tab = v.tab;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v.m || '')) month = parse(v.m);
+    if(['m','y','a'].includes(v.l)) calLevel = v.l;
+    if(Number.isInteger(v.ys)) yearsStart = v.ys;
+    if(Number.isInteger(v.gy)) gesYear = v.gy;
+  }catch(e){}
+})();
+function sposta(n){
+  if(calLevel === 'm') month = new Date(month.getFullYear(), month.getMonth() + n, 1);
+  else if(calLevel === 'y') month = new Date(month.getFullYear() + n, month.getMonth(), 1);
+  else yearsStart += 12 * n;
+  renderCal();
+}
+$('prevBtn').onclick = () => sposta(-1);
+$('nextBtn').onclick = () => sposta(1);
+$('todayBtn').onclick = () => { const d = new Date(); month = new Date(d.getFullYear(), d.getMonth(), 1); calLevel = 'm'; renderCal(); };
+function zoomOut(){
+  if(calLevel === 'a') return;
+  if(calLevel === 'm') calLevel = 'y';
+  else { calLevel = 'a'; const y = month.getFullYear(); if(y < yearsStart || y > yearsStart + 11) yearsStart = y - 5; }
+  navPush(); renderCal();
+}
+function zoomIn(target){
+  if(calLevel === 'm') return false;
+  if(calLevel === 'a'){ const y = target?.dataset.y ? +target.dataset.y : month.getFullYear(); month = new Date(y, month.getMonth(), 1); calLevel = 'y'; }
+  else { if(target?.dataset.m) month = new Date(month.getFullYear(), +target.dataset.m, 1); calLevel = 'm'; }
+  renderCal();
+  return true;
+}
+$('monthLbl').onclick = zoomOut;
+
+// Gesti sul calendario: pizzico (due dita) per rimpicciolire/ingrandire, scorrimento laterale per cambiare mese/anno.
+(() => {
+  const g = $('grid');
+  let pinch = null, swipe = null, stopClick = 0;
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  g.addEventListener('touchstart', e => {
+    if(e.touches.length === 2){ pinch = { d0: dist(e.touches), d: dist(e.touches), x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; swipe = null; }
+    else if(e.touches.length === 1 && !pinch) swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  g.addEventListener('touchmove', e => {
+    if(pinch && e.touches.length === 2){ e.preventDefault(); pinch.d = dist(e.touches); }
+  }, { passive: false });
+  g.addEventListener('touchend', e => {
+    if(pinch && e.touches.length < 2){
+      const r = pinch.d / pinch.d0, p = pinch; pinch = null; stopClick = Date.now();
+      if(r < 0.75) zoomOut();
+      else if(r > 1.33) zoomIn(document.elementFromPoint(p.x, p.y)?.closest('[data-m],[data-y]'));
+      return;
+    }
+    if(swipe && e.changedTouches.length){
+      const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y;
+      if(Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy) && Date.now() - swipe.t < 700){ stopClick = Date.now(); sposta(dx < 0 ? 1 : -1); }
+      swipe = null;
+    }
+  });
+  // Dopo un gesto non apro per sbaglio il giorno sotto il dito.
+  g.addEventListener('click', e => { if(Date.now() - stopClick < 400){ e.stopPropagation(); e.preventDefault(); } }, true);
+})();
+
+// Giorni dell'anno con ferie/eventi, per colorare i mesi in piccolo.
+function segniAnno(y){
+  const m = {}, a = `${y}-01-01`, b = `${y}-12-31`;
+  const segna = (dal, al, k) => { let s = dal < a ? a : dal; const fine = al > b ? b : al; for(; s <= fine; s = addDays(s, 1)) (m[s] ||= {})[k] = 1; };
+  R.filter(visibleOnCal).forEach(r => segna(r.dal, r.al, r.stato === 'confermata' ? 'c' : 'p'));
+  EVENTI.forEach(e => segna(e.dal, e.al, 'e'));
+  return m;
+}
+function renderYear(){
+  const y = month.getFullYear(), today = TODAY(), seg = segniAnno(y), now = new Date();
+  $('monthLbl').textContent = y; $('monthLbl').classList.remove('top');
+  const fM = new Intl.DateTimeFormat('it-IT', { month:'long' });
+  let h = '';
+  for(let mi = 0; mi < 12; mi++){
+    const first = new Date(y, mi, 1), lead = (first.getDay() + 6) % 7, n = new Date(y, mi + 1, 0).getDate();
+    let cells = '<span></span>'.repeat(lead);
+    for(let d = 1; d <= n; d++){
+      const s = `${y}-${pad(mi + 1)}-${pad(d)}`, k = seg[s] || {};
+      const cls = ['md', k.c ? 'c' : k.p ? 'p' : '', k.e ? 'e' : '', holiday(s) ? 'h' : '', s === today ? 't' : ''].join(' ');
+      cells += `<span class="${cls}">${d}</span>`;
+    }
+    const cur = y === now.getFullYear() && mi === now.getMonth();
+    h += `<div role="button" tabindex="0" class="mese${cur ? ' cur' : ''}" data-m="${mi}" aria-label="${esc(fMonth.format(first))}"><h4>${fM.format(first)}</h4><div class="mg">${cells}</div></div>`;
+  }
+  $('grid').className = 'grid yr';
+  $('grid').innerHTML = h;
+  $('grid').querySelectorAll('[data-m]').forEach(b => { b.onclick = () => zoomIn(b); b.onkeydown = tastoInvio; });
+}
+function tastoInvio(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.currentTarget.click(); } }
+function renderYears(){
+  const now = new Date().getFullYear(), sel = month.getFullYear();
+  $('monthLbl').textContent = `${yearsStart} – ${yearsStart + 11}`; $('monthLbl').classList.add('top');
+  let h = '';
+  for(let y = yearsStart; y < yearsStart + 12; y++){
+    const giorniConf = R.filter(r => r.stato === 'confermata').reduce((s, r) => s + giorniNellAnno(r, y), 0);
+    h += `<div role="button" tabindex="0" class="ybox${y === now ? ' cur' : ''}${y === sel && y !== now ? ' sel' : ''}" data-y="${y}"><b>${y}</b><span>${giorniConf ? giorni(giorniConf) + ' di ferie' : '&nbsp;'}</span></div>`;
+  }
+  $('grid').className = 'grid yrs';
+  $('grid').innerHTML = h;
+  $('grid').querySelectorAll('[data-y]').forEach(b => { b.onclick = () => zoomIn(b); b.onkeydown = tastoInvio; });
+}
+
+function renderCal(){
+  salvaVista();
+  $('legend').hidden = calLevel === 'a';
+  $('calHint').hidden = calLevel === 'm';
+  $('calHint').textContent = calLevel === 'y' ? 'Tocca un mese per aprirlo. Tocca l\'anno in alto (o pizzica con due dita) per vedere gli anni.' : 'Tocca un anno per vedere i suoi mesi.';
+  $('prevBtn').setAttribute('aria-label', calLevel === 'm' ? 'Mese precedente' : calLevel === 'y' ? 'Anno precedente' : 'Anni precedenti');
+  $('nextBtn').setAttribute('aria-label', calLevel === 'm' ? 'Mese successivo' : calLevel === 'y' ? 'Anno successivo' : 'Anni successivi');
+  if(calLevel === 'y') return renderYear();
+  if(calLevel === 'a') return renderYears();
+  $('grid').className = 'cal';
+  $('monthLbl').classList.remove('top');
+  $('monthLbl').textContent = fMonth.format(month);
+  const start = new Date(month); start.setDate(1 - ((month.getDay() + 6) % 7));   // lunedì
+  const today = TODAY();
+  const wide = matchMedia('(min-width:700px)').matches;
+  const MAXL = wide ? 5 : 4;   // righe di barre per settimana, oltre compare "+N"
+  // Ferie ed eventi come barre: una barra unica per tutti i giorni consecutivi della settimana (stile Google Calendar).
+  const items = [
+    ...R.filter(visibleOnCal).map(r => ({ k: r.stato === 'confermata' ? 'c' : 'p', id: r.id, dal: r.dal, al: r.al, nome: nm(r) })),
+    ...EVENTI.map(e => ({ k: 'e', id: e.id, dal: e.dal, al: e.al, nome: wide ? evTxt(e) : e.titolo })),
+  ];
+  let h = `<div class="cal-dow">${['lun','mar','mer','gio','ven','sab','dom'].map(d => `<div class="dow">${d}</div>`).join('')}</div>`;
+  for(let w = 0; w < 6; w++){
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + w * 7 + i); return d; });
+    if(w > 3 && days[0].getMonth() !== month.getMonth()) break;
+    const ws = iso(days[0]), we = iso(days[6]);
+    // Barre della settimana, le più lunghe prima, poi assegnate alla prima riga libera.
+    const bars = items.filter(it => it.dal <= we && it.al >= ws).map(it => {
+      const a = it.dal < ws ? ws : it.dal, b = it.al > we ? we : it.al;
+      return { ...it, c0: Math.round((parse(a) - days[0]) / 864e5), c1: Math.round((parse(b) - days[0]) / 864e5), cl: it.dal < ws, cr: it.al > we };
+    }).sort((x, y) => x.c0 - y.c0 || (y.c1 - y.c0) - (x.c1 - x.c0) || x.k.localeCompare(y.k) || x.nome.localeCompare(y.nome));
+    const lanes = [];
+    bars.forEach(b => {
+      let l = lanes.findIndex(occ => occ.every(([s0, s1]) => b.c1 < s0 || b.c0 > s1));
+      if(l < 0){ l = lanes.length; lanes.push([]); }
+      lanes[l].push([b.c0, b.c1]); b.lane = l;
+    });
+    const vis = lanes.length > MAXL ? MAXL - 1 : lanes.length;
+    const hidden = Array(7).fill(0);
+    bars.filter(b => b.lane >= vis).forEach(b => { for(let c = b.c0; c <= b.c1; c++) hidden[c]++; });
+    const hasMore = hidden.some(Boolean);
+    const rows = `30px${vis ? ` repeat(${vis},20px)` : ''}${hasMore ? ' 18px' : ''} minmax(0,1fr)`;
+    let cells = '', fg = '';
+    days.forEach((d, i) => {
+      const s = iso(d), hol = holiday(s), blk = BLOCCHI.find(b => b.dal <= s && s <= b.al);
+      const lbl = hol || (blk && (s === blk.dal || i === 0) ? (blk.motivo || 'Bloccato') : '');
+      const cls = ['cell', d.getMonth() !== month.getMonth() ? 'out' : '', s === today ? 'today' : '', hol ? 'hol' : '', blk ? 'blk' : ''].join(' ');
+      const chi = bars.filter(b => b.c0 <= i && i <= b.c1);
+      const aria = `${fLong.format(d)}${hol ? ', ' + hol : ''}${blk ? ', periodo bloccato' : ''}${chi.length ? ': ' + chi.map(b => b.nome).join(', ') : ''}`;
+      cells += `<button type="button" class="${cls}" style="grid-column:${i + 1}" data-day="${s}" aria-label="${esc(aria)}"><span class="n">${d.getDate()}</span>${lbl ? `<span class="tag${hol ? ' h' : ''}">${esc(lbl)}</span>` : ''}</button>`;
+      if(hidden[i]) fg += `<span class="more" style="grid-column:${i + 1};grid-row:${vis + 2}">+${hidden[i]}</span>`;
+    });
+    bars.filter(b => b.lane < vis).forEach(b => {
+      const n = b.c1 - b.c0 + 1;
+      const txt = b.k === 'e' || n >= 2 ? b.nome : firstName(b.nome);
+      fg += `<span class="bar ${b.k}${b.cl ? ' cl' : ''}${b.cr ? ' cr' : ''}" style="grid-column:${b.c0 + 1} / span ${n};grid-row:${b.lane + 2}" ${b.k === 'e' ? 'data-ev' : 'data-id'}="${b.id}" title="${esc(b.nome)}">${esc(txt)}</span>`;
+    });
+    h += `<div class="wk" style="grid-template-rows:${rows}">${cells}${fg}</div>`;
+  }
+  $('grid').innerHTML = h;
+  // Tocchi una barra → apri quella ferie o evento; tocchi il resto del giorno → elenco del giorno.
+  $('grid').querySelectorAll('.bar[data-id]').forEach(b => b.onclick = () => openReq(b.dataset.id));
+  $('grid').querySelectorAll('.bar[data-ev]').forEach(b => b.onclick = () => openEv(b.dataset.ev));
+  $('grid').querySelectorAll('[data-day]').forEach(b => b.onclick = () => openDay(b.dataset.day));
+}
+
+function openDay(s){
+  dayOpen = s;
+  $('dayTitle').textContent = cap(fLong.format(parse(s)));
+  const hol = holiday(s), blk = BLOCCHI.filter(b => b.dal <= s && s <= b.al);
+  $('dayInfo').innerHTML = (hol ? `<div class="dayinfo h">Festività: ${esc(hol)}</div>` : '') + blk.map(b => `<div class="dayinfo b">Periodo bloccato: ${esc(bloccoTxt(b))}</div>`).join('');
+  const here = R.filter(visibleOnCal).filter(r => r.dal <= s && s <= r.al);
+  const evs = eventiDel(s);
+  $('dayList').innerHTML = evs.map(e => `<li><button type="button" class="dayitem" data-ev="${e.id}"><span class="person"><i class="dot" style="--c:var(--ev)"></i>${esc(e.titolo)}</span><span class="meta">${esc(evQuando(e))} ›</span></button></li>`).join('')
+    + (here.length ? here.map(r => `<li><button type="button" class="dayitem" data-id="${r.id}"><span class="person"><i class="dot" style="--c:${statoCol(r)}"></i>${esc(nm(r))}</span><span class="meta">${r.stato === 'proposta' ? (admin ? '<b class="todo">da decidere</b> · ' : 'in attesa · ') : ''}${esc(rangeTxt(r))} ›</span></button></li>`).join('')
+    : '<li><span class="meta">Nessuno in ferie in questo giorno.</span></li>');
+  $('dayList').querySelectorAll('[data-id]').forEach(b => b.onclick = () => openReq(b.dataset.id));
+  $('dayList').querySelectorAll('[data-ev]').forEach(b => b.onclick = () => openEv(b.dataset.ev));
+  $('dayEvent').hidden = !admin;
+  $('dayPropose').hidden = !admin && (s < TODAY() || blk.length > 0);   // i titolari possono segnare anche giorni passati
+  $('dayPropose').textContent = admin ? 'Segna ferie da questo giorno' : 'Proponi ferie da questo giorno';
+  showSheet('daySheet');
+}
+$('dayPropose').onclick = () => { const d = dayOpen; closeSheets(); openPropose(d); };
+$('dayEvent').onclick = () => { const d = dayOpen; closeSheets(); openEvForm(d); };
+
+/* ---------- eventi (li aggiungono i titolari, li vedono tutti) ---------- */
+const eventiDel = s => EVENTI.filter(e => e.dal <= s && s <= e.al).sort((a, b) => (a.ora || '').localeCompare(b.ora || '') || a.titolo.localeCompare(b.titolo));
+const evTxt = e => (e.ora && e.dal === e.al ? e.ora + ' ' : '') + e.titolo;
+const evQuando = e => rangeTxt(e) + (e.ora ? ` · ore ${e.ora}${e.oraFine ? '–' + e.oraFine : ''}` : '');
+let evOpen = null;
+function openEv(id){
+  const e = EVENTI.find(x => x.id === id);
+  if(!e){ closeSheets(); return; }
+  const back = dayOpen;
+  evOpen = id;
+  $('evTitle').textContent = e.titolo;
+  $('evBody').innerHTML = `<div class="card"><div class="range">${esc(evQuando(e))}</div>${e.dal !== e.al ? `<div class="meta">${daysTxt(e)}</div>` : ''}
+      ${e.note ? `<div class="note evnote"><b>Note</b>${esc(e.note)}</div>` : ''}
+      ${admin ? `<div class="actions">${!e.eventoId ? `<span class="calwarn">Non è nel Google Calendar</span><button class="btn ghost" data-evcal type="button">Aggiungi al calendario</button>` : ''}<button class="btn no" data-evdel type="button">Elimina evento</button></div>` : ''}</div>`;
+  const del = $('evBody').querySelector('[data-evdel]');
+  if(del) del.onclick = async () => {
+    if(!confirm(`Elimini l'evento "${e.titolo}" (${rangeTxt(e)})?${e.eventoId ? ' Lo tolgo anche dal Google Calendar.' : ''}`)) return;
+    del.disabled = true;
+    try{ if(e.eventoId) await backend.delEvent(e.eventoId); await backend.delEvento(e.id); closeSheets(); toast('Evento eliminato'); }
+    catch(er){ del.disabled = false; toast('Non riuscito: ' + (er.message || 'riprova')); }
+  };
+  const cal = $('evBody').querySelector('[data-evcal]');
+  if(cal) cal.onclick = async () => {
+    cal.disabled = true;
+    try{ const eventoId = await backend.addCalEvent(e); await backend.updEvento(e.id, { eventoId }); toast('Aggiunto al calendario'); }
+    catch(er){ cal.disabled = false; toast('Calendario non raggiungibile: ' + (er.message || 'riprova')); }
+  };
+  $('evBack').hidden = !back;
+  $('evBack').onclick = () => openDay(back);
+  showSheet('evSheet');
+  dayOpen = back;
+}
+$('addEvBtn').onclick = () => openEvForm(null);
+function openEvForm(dal){
+  $('eTit').value = ''; $('eNote').value = ''; $('eOra').value = ''; $('eOraF').value = '';
+  $('eDal').value = dal || ''; $('eAl').value = dal || '';
+  $('evErr').hidden = true; $('evSend').disabled = false;
+  showSheet('evFormSheet');
+  setTimeout(() => $('eTit').focus(), 50);
+}
+$('eDal').oninput = () => { if(!$('eAl').value || $('eAl').value < $('eDal').value) $('eAl').value = $('eDal').value; $('eAl').min = $('eDal').value; };
+$('evForm').onsubmit = async ev => {
+  ev.preventDefault();
+  const e = { titolo: $('eTit').value.trim(), dal: $('eDal').value, al: $('eAl').value, ora: $('eOra').value, oraFine: $('eOraF').value, note: $('eNote').value.trim() };
+  const err = m => { $('evErr').textContent = m; $('evErr').hidden = false; };
+  if(!e.titolo) return err('Scrivi il titolo dell\'evento.');
+  if(!e.dal || !e.al) return err('Indica il giorno (o il primo e l\'ultimo giorno).');
+  if(e.al < e.dal) return err('L\'ultimo giorno è prima del primo.');
+  if(e.oraFine && !e.ora) return err('Hai messo l\'ora di fine ma non quella di inizio.');
+  if(e.ora && e.oraFine && e.dal === e.al && e.oraFine <= e.ora) return err('L\'ora di fine è prima di quella di inizio.');
+  $('evSend').disabled = true;
+  let eventoId = null, calErr = null;
+  try{ eventoId = await backend.addCalEvent(e); }catch(e2){ calErr = e2; }
+  if(calErr && !confirm(`Non sono riuscito a scrivere su Google Calendar (${calErr.message || 'errore'}).\n\nSalvo lo stesso l'evento nell'app? Potrai aggiungerlo al calendario più tardi.`)){ $('evSend').disabled = false; return; }
+  try{
+    await backend.addEvento({ ...e, eventoId, creataDa: me.email, creata: new Date().toISOString() });
+    closeSheets();
+    toast(eventoId ? 'Evento aggiunto e messo nel calendario' : 'Evento aggiunto');
+    render();   // resto nella pagina dove sono
+  }catch(e2){
+    $('evSend').disabled = false;
+    if(eventoId) try{ await backend.delEvent(eventoId); }catch(e3){}
+    err('Salvataggio non riuscito: ' + (e2.message || 'riprova'));
+  }
+};
+
+// Scheda di una singola ferie: i titolari possono confermarla o no da qui, senza passare da "Da decidere".
+let reqOpen = null;
+function openReq(id){
+  const r = R.find(x => x.id === id);
+  if(!r || !visibleOnCal(r) && !(admin && r.stato === 'rifiutata')){ closeSheets(); return; }
+  const motivo = $('reqBody').querySelector('[data-motivo]')?.value || '';
+  const back = dayOpen, same = reqOpen === id;
+  reqOpen = id;
+  $('reqTitle').textContent = `Ferie di ${firstName(nm(r))}`;
+  if(admin){
+    $('reqBody').innerHTML = adminCard(r);
+    wireAdminCards($('reqBody'));
+    const m = $('reqBody').querySelector('[data-motivo]'); if(m && same) m.value = motivo;
+  } else {
+    $('reqBody').innerHTML = `<div class="card"><div class="card-top"><div><div class="person"><i class="dot" style="--c:${statoCol(r)}"></i>${esc(nm(r))}</div><div class="range">${esc(rangeTxt(r))}</div><div class="meta">${daysTxt(r)}</div></div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>
+      ${isMine(r) && r.stato === 'proposta' ? `<div class="meta" style="margin-top:8px">La decidiamo ${esc(nextWednesday())}. La trovi anche in "Le mie".</div><div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button></div>` : ''}</div>`;
+    const mb = $('reqBody').querySelector('[data-mod]'); if(mb) mb.onclick = () => openEdit(r.id);
+  }
+  $('reqBack').hidden = !back;
+  $('reqBack').onclick = () => openDay(back);
+  showSheet('reqSheet');
+  dayOpen = back;
+}
+
+/* ---------- modifica date di una ferie ---------- */
+// Titolari: qualsiasi ferie (anche confermata, si sposta anche nel Google Calendar). Dipendenti: solo le proprie proposte in attesa.
+let editId = null;
+function openEdit(id){
+  const r = R.find(x => x.id === id); if(!r) return;
+  if(!admin && !(isMine(r) && r.stato === 'proposta')) return;
+  const daReq = !$('reqSheet').hidden && reqOpen === id;
+  editId = id;
+  $('editTitle').textContent = `Modifica date – ${firstName(nm(r))}`;
+  $('editHint').textContent = r.stato === 'confermata'
+    ? `Ora: ${rangeTxt(r)}. Le nuove date vanno anche nel Google Calendar. Nessuna mail.`
+    : `Ora: ${rangeTxt(r)}. La proposta resta in attesa con le nuove date.`;
+  $('mDal').min = admin ? '' : TODAY(); $('mAl').min = r.dal;
+  $('mDal').value = r.dal; $('mAl').value = r.al;
+  $('mErr').hidden = true; $('mSend').disabled = false;
+  $('editBack').hidden = !daReq;
+  $('editBack').onclick = () => openReq(id);
+  showSheet('editSheet');
+  checkEdit();
+}
+function checkEdit(){
+  const r = R.find(x => x.id === editId); if(!r) return;
+  const dal = $('mDal').value; if(dal){ $('mAl').min = dal; if(!$('mAl').value || $('mAl').value < dal) $('mAl').value = dal; }
+  const p = { dal, al: $('mAl').value };
+  if(!p.dal || !p.al){ $('mOverlap').hidden = true; $('mBlocked').hidden = true; return; }
+  const blk = blocchiIn(p);
+  $('mBlocked').hidden = !blk.length;
+  $('mBlocked').innerHTML = blk.length ? (admin ? 'Attenzione, periodo bloccato: ' : 'Non puoi proporre ferie in un periodo bloccato: ') + blk.map(b => esc(bloccoTxt(b))).join(', ') : '';
+  const others = R.filter(x => x.id !== r.id && x.email !== r.email && x.stato === 'confermata' && overlaps(x, p)).sort((a, b) => a.dal.localeCompare(b.dal));
+  $('mOverlap').hidden = false;
+  $('mOverlap').className = 'overlap ' + (others.length ? 'some' : 'none');
+  $('mOverlap').innerHTML = `${daysTxt(p)}. ` + (others.length ? `In questo periodo sono già in ferie:<ul>${others.map(x => `<li><span><b>${esc(nm(x))}</b> ${esc(rangeTxt(x))}</span></li>`).join('')}</ul>` : 'Nessun collega è già in ferie in questo periodo.');
+}
+$('mDal').oninput = checkEdit; $('mAl').oninput = checkEdit;
+$('editForm').onsubmit = async e => {
+  e.preventDefault();
+  const r = R.find(x => x.id === editId); if(!r) return closeSheets();
+  const dal = $('mDal').value, al = $('mAl').value;
+  const err = m => { $('mErr').textContent = m; $('mErr').hidden = false; };
+  if(!dal || !al) return err('Indica il primo e l\'ultimo giorno di ferie.');
+  if(al < dal) return err('L\'ultimo giorno è prima del primo.');
+  if(dal === r.dal && al === r.al) return closeSheets();
+  if(!admin && dal < TODAY()) return err('Il periodo deve iniziare da oggi in poi.');
+  if(!admin && blocchiIn({ dal, al }).length) return err('Il periodo tocca un periodo bloccato: scegli altre date o parlane con i titolari.');
+  const dup = R.find(x => x.id !== r.id && x.email === r.email && x.stato !== 'rifiutata' && overlaps(x, { dal, al }));
+  if(dup) return err(`${isMine(r) ? 'Hai' : firstName(nm(r)) + ' ha'} già un'altra richiesta in questo periodo (${rangeTxt(dup)}).`);
+  $('mSend').disabled = true;
+  if(r.eventoId){
+    try{ await backend.moveEvent(r.eventoId, dal, al); }
+    catch(e2){
+      if(!confirm(`Non sono riuscito a spostare l'evento nel Google Calendar (${e2.message || 'errore'}).\n\nSalvo lo stesso le nuove date nell'app? Nel calendario resteranno quelle vecchie.`)){ $('mSend').disabled = false; return; }
+    }
+  }
+  try{ await backend.update(r.id, { dal, al }); closeSheets(); toast(`Date aggiornate: ${rangeTxt({ dal, al })}`); }
+  catch(e2){ $('mSend').disabled = false; err('Salvataggio non riuscito: ' + (e2.message || 'riprova')); }
+};
+
+/* ---------- le mie richieste ---------- */
+function statoTxt(r){ return { proposta:'In attesa', confermata:'Confermata', rifiutata:'Non confermata' }[r.stato] || r.stato; }
+function renderMie(){
+  const mine = R.filter(isMine).sort((a, b) => b.dal.localeCompare(a.dal));
+  const today = TODAY(), y = new Date().getFullYear();
+  const future = mine.filter(r => r.al >= today), past = mine.filter(r => r.al < today);
+  const { conf, att } = conteggio(me.email, y);
+  const card = r => `<div class="card">
+      <div class="card-top"><div><div class="range">${esc(rangeTxt(r))}</div><div class="meta">${daysTxt(r)} · ${r.creataDa && r.creataDa !== me.email ? 'segnata dai titolari' : 'proposta'} il ${esc(fWhen.format(new Date(r.creata)))}</div></div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>
+      ${r.stato === 'proposta' ? `<div class="meta" style="margin-top:8px">La decidiamo ${esc(nextWednesday())}.</div>` : ''}
+      ${r.stato === 'rifiutata' && r.motivo ? `<div class="note"><b>Motivo</b>${esc(r.motivo)}</div>` : ''}
+      ${NOTE[r.id] ? `<div class="note"><b>La tua nota per i titolari</b>${esc(NOTE[r.id])}</div>` : ''}
+      ${r.stato === 'proposta' ? `<div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button><button class="btn ghost" data-ritira="${r.id}" type="button">Ritira la proposta</button></div>`
+        : admin && r.stato === 'confermata' ? `<div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button></div>` : ''}
+    </div>`;
+  let h = `<div class="sum"><div class="stat"><b>${conf}</b><span>giorni confermati nel ${y}</span></div><div class="stat"><b>${att}</b><span>giorni in attesa</span></div></div>`;
+  if(!mine.length) h += `<div class="empty"><b>Nessuna richiesta</b>Tocca "${admin ? 'Segna' : 'Proponi'} ferie" per indicare il periodo che vorresti.</div>`;
+  else{
+    h += `<h2 class="section-h">Prossime</h2>` + (future.length ? future.map(card).join('') : `<div class="empty">Nessuna ferie in programma.</div>`);
+    if(past.length) h += `<details class="decise"><summary>Passate (${past.length})</summary>${past.map(card).join('')}</details>`;
+  }
+  $('v-mie').innerHTML = h;
+  $('v-mie').querySelectorAll('[data-mod]').forEach(b => b.onclick = () => openEdit(b.dataset.mod));
+  $('v-mie').querySelectorAll('[data-ritira]').forEach(b => b.onclick = async () => {
+    const r = R.find(x => x.id === b.dataset.ritira); if(!r) return;
+    if(!confirm(`Ritiri la proposta ${rangeTxt(r)}?`)) return;
+    b.disabled = true;
+    try{ await backend.remove(r, !!NOTE[r.id]); toast('Proposta ritirata'); }
+    catch(e){ b.disabled = false; toast('Non riuscito: ' + (e.message || 'riprova')); }
+  });
+}
+
+/* ---------- da decidere (titolari) ---------- */
+function overlapHtml(r){
+  const others = R.filter(x => x.id !== r.id && x.email !== r.email && (x.stato === 'confermata' || x.stato === 'proposta') && overlaps(x, r))
+    .sort((a, b) => a.dal.localeCompare(b.dal));
+  const blk = blocchiIn(r).map(b => `<div class="blocked-warn">Periodo bloccato: ${esc(bloccoTxt(b))}</div>`).join('');
+  if(!others.length) return blk + `<div class="overlap none">Nessun altro assente in questo periodo.</div>`;
+  return blk + `<div class="overlap some">Nello stesso periodo:<ul>${others.map(x => `<li><span><b>${esc(nm(x))}</b> ${esc(rangeTxt(x))}</span> ${x.stato === 'proposta' ? '(anche questa in attesa)' : '(confermata)'}</li>`).join('')}</ul></div>`;
+}
+function renderDec(){
+  if(!admin){ $('v-dec').innerHTML = ''; return; }
+  const pend = R.filter(r => r.stato === 'proposta').sort((a, b) => a.dal.localeCompare(b.dal));
+  const decise = R.filter(r => r.stato !== 'proposta' && r.al >= TODAY()).sort((a, b) => a.dal.localeCompare(b.dal));
+  let h = `<h2 class="section-h">Proposte in attesa</h2><p class="sub">Da decidere ${esc(nextWednesday())}. Quando confermi, le ferie vanno anche nel Google Calendar "Ferie / Eventi" e la persona riceve una mail. Puoi decidere anche toccando una ferie sul calendario.</p>`;
+  h += pend.length ? pend.map(adminCard).join('') : `<div class="empty"><b>Nessuna proposta in attesa</b>Le nuove richieste compariranno qui.</div>`;
+  if(decise.length) h += `<details class="decise"><summary>Già decise, ancora da fare (${decise.length})</summary>${decise.map(adminCard).join('')}</details>`;
+  $('v-dec').innerHTML = h;
+  wireAdminCards($('v-dec'));
+}
+
+// Scheda di una richiesta per i titolari: in attesa → Conferma / Non confermare; decisa → Rimetti in attesa / Elimina.
+function adminCard(r){
+  const quando = r.stato !== 'proposta' && r.decisaIl ? 'decisa il ' + fWhen.format(new Date(r.decisaIl)) : (r.creataDa && r.creataDa !== r.email ? 'segnata da ' + firstName(nomeDi(r.creataDa)) : 'proposta') + ' il ' + fWhen.format(new Date(r.creata));
+  const head = `<div class="card-top"><div><div class="person"><i class="dot" style="--c:${statoCol(r)}"></i>${esc(nm(r))}</div><div class="range">${esc(rangeTxt(r))}</div><div class="meta">${daysTxt(r)} · ${esc(quando)}</div></div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>
+      ${NOTE[r.id] ? `<div class="note"><b>Nota (solo per voi)</b>${esc(NOTE[r.id])}</div>` : ''}`;
+  if(r.stato === 'proposta') return `<div class="card" data-id="${r.id}">${head}
+      ${overlapHtml(r)}
+      <div class="actions">
+        <button class="btn ok" data-ok type="button">Conferma</button>
+        <button class="btn no" data-no type="button">Non confermare</button>
+        <button class="btn ghost" data-mod type="button">Modifica date</button>
+        <input class="motivo" data-motivo placeholder="Motivo (se non confermi, lo vede la persona)" maxlength="300">
+      </div>
+    </div>`;
+  return `<div class="card" data-id="${r.id}">${head}
+      ${r.stato === 'rifiutata' && r.motivo ? `<div class="note"><b>Motivo</b>${esc(r.motivo)}</div>` : ''}
+      <div class="actions">
+        ${r.stato === 'confermata' && !r.eventoId ? `<span class="calwarn">Non è nel Google Calendar</span><button class="btn ghost" data-cal type="button">Aggiungi al calendario</button>` : ''}
+        ${r.stato === 'confermata' ? `<button class="btn ghost" data-mod type="button">Modifica date</button>` : ''}
+        <button class="btn ghost" data-back type="button">Rimetti in attesa</button>
+        <button class="btn no" data-del type="button">Elimina</button>
+      </div>
+    </div>`;
+}
+function wireAdminCards(box){
+  box.querySelectorAll('.card[data-id]').forEach(c => {
+    const r = R.find(x => x.id === c.dataset.id); if(!r) return;
+    const btns = [...c.querySelectorAll('button')];
+    const busy = on => btns.forEach(b => b.disabled = on);
+    const q = sel => c.querySelector(sel);
+    if(q('[data-mod]')) q('[data-mod]').onclick = () => openEdit(r.id);
+    if(q('[data-ok]')) q('[data-ok]').onclick = async () => {
+      busy(true);
+      let eventoId = null, calErr = null;
+      try{ eventoId = await backend.addEvent({ ...r, nome: nm(r) }); }catch(e){ calErr = e; }
+      if(calErr && !confirm(`Non sono riuscito a scrivere su Google Calendar (${calErr.message || 'errore'}).\n\nConfermo lo stesso le ferie di ${nm(r)}? Potrai aggiungerle al calendario più tardi.`)){ busy(false); return; }
+      try{ await backend.update(r.id, { stato:'confermata', eventoId, motivo:'', decisaDa: me.email, decisaIl: new Date().toISOString(), notificata: false }); toast(`Ferie di ${firstName(nm(r))} confermate${eventoId ? ' e messe in calendario' : ''}`); }
+      catch(e){ busy(false); toast('Non riuscito: ' + (e.message || 'riprova')); }
+    };
+    if(q('[data-no]')) q('[data-no]').onclick = async () => {
+      const motivo = q('[data-motivo]').value.trim();
+      if(!confirm(`Non confermi le ferie di ${nm(r)} (${rangeTxt(r)})?${motivo ? '' : '\n\nNon hai scritto un motivo: va bene lo stesso?'}`)) return;
+      busy(true);
+      try{ await backend.update(r.id, { stato:'rifiutata', motivo, decisaDa: me.email, decisaIl: new Date().toISOString(), notificata: false }); toast('Segnata come non confermata'); }
+      catch(e){ busy(false); toast('Non riuscito: ' + (e.message || 'riprova')); }
+    };
+    if(q('[data-cal]')) q('[data-cal]').onclick = async () => {
+      busy(true);
+      try{ const eventoId = await backend.addEvent({ ...r, nome: nm(r) }); await backend.update(r.id, { eventoId }); toast('Aggiunte al calendario'); }
+      catch(e){ busy(false); toast('Calendario non raggiungibile: ' + (e.message || 'riprova')); }
+    };
+    if(q('[data-back]')) q('[data-back]').onclick = async () => {
+      if(!confirm(`Rimetti in attesa le ferie di ${nm(r)}?${r.eventoId ? ' Le tolgo anche dal Google Calendar.' : ''}`)) return;
+      busy(true);
+      try{ if(r.eventoId) await backend.delEvent(r.eventoId); await backend.update(r.id, { stato:'proposta', eventoId:null, motivo:'', decisaDa:null, decisaIl:null, notificata:null }); toast('Rimessa in attesa'); }
+      catch(e){ busy(false); toast('Non riuscito: ' + (e.message || 'riprova')); }
+    };
+    if(q('[data-del]')) q('[data-del]').onclick = async () => {
+      if(!confirm(`Elimini la richiesta di ${nm(r)} (${rangeTxt(r)})?${r.eventoId ? ' La tolgo anche dal Google Calendar.' : ''} Non si può annullare.`)) return;
+      busy(true);
+      try{ if(r.eventoId) await backend.delEvent(r.eventoId); await backend.remove(r, !!NOTE[r.id]); toast('Richiesta eliminata'); }
+      catch(e){ busy(false); toast('Non riuscito: ' + (e.message || 'riprova')); }
+    };
+  });
+}
+
+/* ---------- gestione (titolari): giorni, periodi bloccati, persone ---------- */
+function persone(){
+  const list = Object.entries(STAFF).map(([email, p]) => ({ email, nome: p.nome || email, ruolo: p.ruolo || 'dipendente' }));
+  R.forEach(r => { if(!STAFF[r.email] && !list.find(p => p.email === r.email)) list.push({ email: r.email, nome: r.nome || r.email, ruolo: 'dipendente', fuori: true }); });
+  return list.sort((a, b) => (a.ruolo === 'titolare') - (b.ruolo === 'titolare') || a.nome.localeCompare(b.nome));
+}
+/* ---------- riepilogo (titolari): giorni goduti da tutti, titolari compresi ---------- */
+// Goduti = ferie confermate nell'anno, sia già fatte sia ancora in programma. A parte quelle in attesa.
+function riepilogo(email, y){
+  const today = TODAY(), fino = `${y}-12-31` < today ? `${y}-12-31` : today;
+  let fatti = 0, prog = 0, att = 0;
+  const righe = [];
+  R.filter(r => r.email === email && r.stato !== 'rifiutata' && giorniNellAnno(r, y) > 0).sort((a, b) => a.dal.localeCompare(b.dal)).forEach(r => {
+    const n = giorniNellAnno(r, y);
+    if(r.stato === 'proposta'){ att += n; righe.push({ r, n, f: 0, st: 'att' }); return; }
+    const f = fino < `${y}-01-01` ? 0 : giorniNellAnno({ dal: r.dal, al: r.al < fino ? r.al : fino }, y);
+    fatti += f; prog += n - f;
+    righe.push({ r, n, f, st: f === n ? 'done' : f ? 'mid' : 'prog' });
+  });
+  return { goduti: fatti + prog, fatti, prog, att, righe };
+}
+// Riquadro scelto in "Le mie ferie" (giorni goduti, già fatti, in programma, in attesa): sotto compare l'elenco dei periodi.
+let rieSel = null;
+function mieRighe(mio, y){
+  if(!rieSel) return '<p class="hint" style="margin:-4px 0 8px">Tocca un riquadro per vedere i periodi.</p>';
+  const titoli = { g: 'Giorni goduti', f: 'Già fatti', p: 'In programma', a: 'In attesa' };
+  const quanti = x => rieSel === 'g' ? (x.st === 'att' ? 0 : x.n) : rieSel === 'f' ? x.f : rieSel === 'p' ? (x.st === 'att' ? 0 : x.n - x.f) : (x.st === 'att' ? x.n : 0);
+  const righe = mio.righe.map(x => ({ ...x, q: quanti(x) })).filter(x => x.q > 0);
+  const lista = righe.length
+    ? righe.map(x => `<li><button type="button" class="dayitem" data-rid="${x.r.id}"><span>${esc(rangeTxt(x.r))}</span><span class="meta">${giorni(x.q)}${x.q !== x.n ? ' su ' + x.n : ''} ›</span></button></li>`).join('')
+    : `<li><span class="meta">Nessun periodo nel ${y}.</span></li>`;
+  return `<div class="card mie-lista"><b>${titoli[rieSel]} ${y}</b><ul class="daylist">${lista}</ul></div>`;
+}
+function renderRie(){
+  if(!admin){ $('v-rie').innerHTML = ''; return; }
+  const y = gesYear, aperti = new Set([...$('v-rie').querySelectorAll('details[open]')].map(d => d.dataset.email));
+  const ppl = persone().map(p => ({ ...p, c: riepilogo(p.email, y) }));
+  // In alto solo i miei numeri; sotto il riepilogo di tutti, persona per persona.
+  const mio = riepilogo(me.email, y);
+  const tot = { g: mio.goduti, f: mio.fatti, p: mio.prog, a: mio.att };
+  const stTxt = { done: 'fatte', mid: 'in corso', prog: 'in programma', att: 'in attesa' };
+  let h = `<h2 class="section-h">Ferie godute</h2>
+    <div class="yearbar"><button class="icon-btn" id="yPrev" type="button" aria-label="Anno precedente">‹</button><b>${y}</b><button class="icon-btn" id="yNext" type="button" aria-label="Anno successivo">›</button><span class="hint">Contano solo i giorni dentro le ferie di ognuno.</span></div>
+    <p class="sub">Ogni anno si riparte da zero il 1° gennaio: qui contano solo i giorni del ${y}. "Godute" sono le ferie confermate: già fatte più quelle in programma fino al 31 dicembre. Tocca un nome per vedere i periodi.</p>
+    <h3 class="section-h" style="font-size:1rem;margin-top:6px">Le mie ferie ${y}</h3>
+    <div class="sum">${[['g', tot.g, 'giorni goduti'], ['f', tot.f, 'già fatti'], ['p', tot.p, 'in programma'], ...(tot.a ? [['a', tot.a, 'in attesa']] : [])].map(([k, n, t]) => `<button type="button" class="stat pick${rieSel === k ? ' on' : ''}" data-k="${k}" aria-pressed="${rieSel === k}"><b>${n}</b><span>${t}</span></button>`).join('')}</div>
+    ${mieRighe(mio, y)}`;
+  // Grafico a colonne: riepilogo ferie per persona. Verde pieno = già fatte, verde chiaro = in programma, giallo = in attesa.
+  // Nel grafico solo le persone: niente account del locale (Cactus Cafe).
+  const ord = ppl.filter(p => !/^cactus/i.test(p.email) && !/cactus\s*caf/i.test(p.nome)).sort((a, b) => b.c.goduti - a.c.goduti || b.c.att - a.c.att || a.nome.localeCompare(b.nome));
+  const maxG = Math.max(1, ...ord.map(p => p.c.goduti + p.c.att));
+  const pct = n => (n / maxG * 100).toFixed(1) + '%';
+  h += `<h3 class="section-h" style="font-size:1rem">Riepilogo ferie ${y}</h3>
+    <div class="chart" role="img" aria-label="${esc(ord.map(p => `${p.nome}: ${p.c.goduti} giorni goduti`).join(', '))}">
+      ${ord.map(p => `<div class="col"><span class="v">${p.c.goduti || ''}${p.c.att ? `<small>+${p.c.att}</small>` : ''}</span>
+        <div class="stack" title="${esc(p.nome)}: ${p.c.fatti} fatti, ${p.c.prog} in programma${p.c.att ? ', ' + p.c.att + ' in attesa' : ''}">
+          ${p.c.att ? `<i class="sa" style="height:${pct(p.c.att)}"></i>` : ''}${p.c.prog ? `<i class="sp" style="height:${pct(p.c.prog)}"></i>` : ''}${p.c.fatti ? `<i class="sf" style="height:${pct(p.c.fatti)}"></i>` : ''}
+        </div><span class="n">${esc(firstName(p.nome))}</span></div>`).join('')}
+    </div>
+    <div class="chart-key"><span><i class="sf"></i>già fatte</span><span><i class="sp"></i>in programma</span><span><i class="sa"></i>in attesa</span></div>`;
+  h += `<h3 class="section-h" style="font-size:1rem">Persona per persona ${y}</h3>`;
+  h += ppl.map(p => {
+    const c = p.c;
+    const dett = [c.fatti ? `${c.fatti} fatti` : '', c.prog ? `${c.prog} in programma` : '', c.att ? `${c.att} in attesa` : ''].filter(Boolean).join(' · ') || 'nessuna ferie segnata';
+    const lista = c.righe.length ? c.righe.map(x => `<li><span>${esc(rangeTxt(x.r))} · ${giorni(x.n)}</span><span class="st ${x.st}">${stTxt[x.st]}</span></li>`).join('') : `<li><span class="meta">Nessuna ferie nel ${y}.</span></li>`;
+    return `<details class="rie" data-email="${esc(p.email)}"${aperti.has(p.email) ? ' open' : ''}><summary><i class="dot" style="--c:${colorOf(p.email)}"></i><div class="who-col"><b>${esc(p.nome)}</b>${p.ruolo === 'titolare' ? ' <span class="role meta" style="display:inline">· titolare</span>' : ''}<span class="meta">${dett}</span></div><div class="tot"><b>${c.goduti}</b><span>goduti</span></div><span class="chev" aria-hidden="true">›</span></summary><ul>${lista}</ul></details>`;
+  }).join('');
+  $('v-rie').innerHTML = h;
+  $('v-rie').querySelectorAll('.stat.pick').forEach(b => b.onclick = () => { rieSel = rieSel === b.dataset.k ? null : b.dataset.k; renderRie(); });
+  $('v-rie').querySelectorAll('[data-rid]').forEach(b => b.onclick = () => openReq(b.dataset.rid));
+  $('yPrev').onclick = () => { gesYear--; salvaVista(); renderRie(); };
+  $('yNext').onclick = () => { gesYear++; salvaVista(); renderRie(); };
+}
+
+function renderGes(){
+  if(!admin){ $('v-ges').innerHTML = ''; return; }
+  const ppl = persone();
+  let h = '';
+  const blocchi = [...BLOCCHI].sort((a, b) => a.dal.localeCompare(b.dal));
+  const futuri = blocchi.filter(b => b.al >= TODAY());
+  h += `<h2 class="section-h">Periodi bloccati</h2><p class="sub">In questi giorni i dipendenti non possono proporre ferie. Li vedono tutti sul calendario.</p>
+    <div class="list-box">${futuri.length ? futuri.map(b => `<div class="person-row"><div class="who-col"><b>${esc(b.motivo || 'Periodo bloccato')}</b><span class="em">${esc(rangeTxt(b))} · ${giorni(nDays(b))}</span></div><button class="btn no mini" data-delblk="${b.id}" type="button">Togli</button></div>`).join('') : '<div class="person-row"><span class="meta">Nessun periodo bloccato.</span></div>'}</div>
+    <form class="rowform" id="blkForm" novalidate>
+      <input type="date" id="bDal" aria-label="Dal" required>
+      <input type="date" id="bAl" aria-label="Al" required>
+      <input class="full" id="bMot" placeholder="Motivo (es. Natale, evento, alta stagione)" maxlength="80">
+      <button class="btn accent full" type="submit">Blocca questo periodo</button>
+    </form>`;
+
+  h += `<h2 class="section-h">Persone</h2><p class="sub">Chi è in questo elenco può entrare nell'app. Tocca un nome per correggerlo.</p>
+    <div class="list-box">${ppl.map(p => `<div class="person-row"><i class="dot" style="--c:${colorOf(p.email)}"></i><div class="who-col"><input value="${esc(p.nome)}" data-nome="${esc(p.email)}" aria-label="Nome di ${esc(p.email)}" ${p.ruolo === 'titolare' && !STAFF[p.email] ? '' : ''}><span class="em">${esc(p.email)}${p.ruolo === 'titolare' ? ' · titolare' : ''}${p.fuori ? ' · non più nell\'elenco' : ''}</span></div>${p.ruolo !== 'titolare' && !p.fuori ? `<button class="btn ghost mini" data-delp="${esc(p.email)}" type="button">Togli</button>` : ''}</div>`).join('')}</div>
+    <form class="rowform" id="pForm" novalidate>
+      <input id="pNome" placeholder="Nome e cognome" maxlength="60" required>
+      <input id="pEmail" type="email" placeholder="Email Google" maxlength="120" required>
+      <button class="btn accent full" type="submit">Aggiungi dipendente</button>
+    </form>`;
+  $('v-ges').innerHTML = h;
+
+  $('bDal').oninput = () => { if(!$('bAl').value || $('bAl').value < $('bDal').value) $('bAl').value = $('bDal').value; };
+  $('blkForm').onsubmit = async e => {
+    e.preventDefault();
+    const dal = $('bDal').value, al = $('bAl').value, motivo = $('bMot').value.trim();
+    if(!dal || !al || al < dal) return toast('Indica il primo e l\'ultimo giorno del periodo.');
+    try{ await backend.addBlocco({ dal, al, motivo }); toast('Periodo bloccato'); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+  };
+  $('v-ges').querySelectorAll('[data-delblk]').forEach(b => b.onclick = async () => {
+    const x = BLOCCHI.find(k => k.id === b.dataset.delblk); if(!x) return;
+    if(!confirm(`Sblocchi "${x.motivo || 'periodo bloccato'}" (${rangeTxt(x)})?`)) return;
+    try{ await backend.delBlocco(x.id); toast('Periodo sbloccato'); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+  });
+  $('v-ges').querySelectorAll('[data-nome]').forEach(inp => inp.onchange = async () => {
+    const email = inp.dataset.nome, nome = inp.value.trim();
+    if(!nome){ inp.value = nomeDi(email); return; }
+    const p = ppl.find(x => x.email === email);
+    try{ await backend.setPersona(email, { nome, ruolo: p?.ruolo || 'dipendente' }); toast('Nome aggiornato'); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+  });
+  $('v-ges').querySelectorAll('[data-delp]').forEach(b => b.onclick = async () => {
+    const email = b.dataset.delp;
+    if(!confirm(`Togli ${nomeDi(email)} (${email})? Non potrà più entrare nell'app. Le sue ferie restano.`)) return;
+    try{ await backend.delPersona(email); toast('Persona tolta'); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+  });
+  $('pForm').onsubmit = async e => {
+    e.preventDefault();
+    const nome = $('pNome').value.trim(), email = $('pEmail').value.trim().toLowerCase();
+    if(!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Scrivi nome e una email valida.');
+    try{ await backend.setPersona(email, { nome, ruolo: STAFF[email]?.ruolo || 'dipendente' }); toast(`${firstName(nome)} aggiunto: ora può entrare`); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+  };
+}
+
+/* ---------- proposta (o ferie segnate dai titolari) ---------- */
+$('fab').onclick = () => openPropose(null);
+function openPropose(dal){
+  const t = TODAY();
+  $('fDal').min = admin ? '' : t; $('fAl').min = dal || (admin ? '' : t);
+  $('fDal').value = dal || ''; $('fAl').value = dal || ''; $('fNota').value = '';
+  $('propErr').hidden = true; $('propOverlap').hidden = true; $('propBlocked').hidden = true;
+  $('fChiBox').hidden = !admin; $('fConfBox').hidden = !admin; $('fConf').checked = true;
+  if(admin){
+    const ppl = persone().filter(p => !p.fuori);
+    if(!ppl.find(p => p.email === me.email)) ppl.push({ email: me.email, nome: me.nome, ruolo: 'titolare' });
+    $('fChi').innerHTML = ppl.map(p => `<option value="${esc(p.email)}"${p.email === me.email ? ' selected' : ''}>${esc(p.nome)}${p.email === me.email ? ' (tu)' : ''}</option>`).join('');
+  }
+  $('propTitle').textContent = admin ? 'Segna un periodo di ferie' : 'Proponi un periodo di ferie';
+  $('propWed').textContent = admin ? 'Puoi segnarle per te o per un dipendente.' : `La decideremo ${nextWednesday()}.`;
+  $('fNotaLbl').textContent = admin ? 'Nota (facoltativa, solo per i titolari)' : 'Nota per i titolari (facoltativa)';
+  syncSend();
+  $('propSend').disabled = false;
+  showSheet('propSheet');
+  checkProp();
+  if(!dal) setTimeout(() => (admin ? $('fChi') : $('fDal')).focus(), 50);
+}
+function syncSend(){ $('propSend').textContent = admin ? ($('fConf').checked ? 'Segna come confermate' : 'Segna come proposta') : 'Invia proposta'; }
+$('fConf').onchange = syncSend;
+function chi(){ return admin ? $('fChi').value : me.email; }
+function checkProp(){
+  const dal = $('fDal').value, al = $('fAl').value;
+  if(dal){ $('fAl').min = dal; if(!al || al < dal) $('fAl').value = dal; }
+  const r = { dal, al: $('fAl').value };
+  const box = $('propOverlap'), bw = $('propBlocked');
+  if(!r.dal || !r.al){ box.hidden = true; bw.hidden = true; return; }
+  const blk = blocchiIn(r);
+  bw.hidden = !blk.length;
+  bw.innerHTML = blk.length ? (admin ? 'Attenzione, periodo bloccato: ' : 'Non puoi proporre ferie in un periodo bloccato: ') + blk.map(b => esc(bloccoTxt(b))).join(', ') : '';
+  const who = chi();
+  const others = R.filter(x => x.email !== who && x.stato === 'confermata' && overlaps(x, r)).sort((a, b) => a.dal.localeCompare(b.dal));
+  box.hidden = false;
+  box.className = 'overlap ' + (others.length ? 'some' : 'none');
+  box.innerHTML = `${daysTxt(r)}. ` + (others.length ? `In questo periodo sono già in ferie:<ul>${others.map(x => `<li><span><b>${esc(nm(x))}</b> ${esc(rangeTxt(x))}</span></li>`).join('')}</ul>` : 'Nessun collega è già in ferie in questo periodo.');
+}
+$('fDal').oninput = checkProp; $('fAl').oninput = checkProp; $('fChi').onchange = checkProp;
+$('propForm').onsubmit = async e => {
+  e.preventDefault();
+  const dal = $('fDal').value, al = $('fAl').value, nota = $('fNota').value.trim();
+  const who = chi(), nome = nomeDi(who, who === me.email ? me.nome : '');
+  const conferma = admin && $('fConf').checked;
+  const err = m => { $('propErr').textContent = m; $('propErr').hidden = false; };
+  if(!dal || !al) return err('Indica il primo e l\'ultimo giorno di ferie.');
+  if(al < dal) return err('L\'ultimo giorno è prima del primo.');
+  if(!admin && dal < TODAY()) return err('Il periodo deve iniziare da oggi in poi.');
+  if(!admin && blocchiIn({ dal, al }).length) return err('Il periodo tocca un periodo bloccato: scegli altre date o parlane con i titolari.');
+  const dup = R.find(x => x.email === who && x.stato !== 'rifiutata' && overlaps(x, { dal, al }));
+  if(dup) return err(`${who === me.email ? 'Hai' : firstName(nome) + ' ha'} già una richiesta in questo periodo (${rangeTxt(dup)}).`);
+  $('propSend').disabled = true;
+  const now = new Date().toISOString();
+  try{
+    if(!admin){
+      await backend.create({ uid: me.uid, email: me.email, nome, dal, al, stato:'proposta', creata: now }, nota);
+    } else {
+      const base = { uid: who === me.email ? me.uid : null, email: who, nome, dal, al, creata: now, creataDa: me.email };
+      if(conferma){
+        let eventoId = null, calErr = null;
+        try{ eventoId = await backend.addEvent({ nome, dal, al }); }catch(e2){ calErr = e2; }
+        if(calErr && !confirm(`Non sono riuscito a scrivere su Google Calendar (${calErr.message || 'errore'}).\n\nSegno lo stesso le ferie come confermate? Potrai aggiungerle al calendario più tardi.`)){ $('propSend').disabled = false; return; }
+        await backend.create({ ...base, stato:'confermata', eventoId, motivo:'', decisaDa: me.email, decisaIl: now, notificata: true }, nota);   // segnate da voi: nessuna mail
+      } else {
+        await backend.create({ ...base, stato:'proposta' }, nota);
+      }
+    }
+    closeSheets();
+    toast(!admin ? `Proposta inviata: la decidiamo ${nextWednesday()}` : conferma ? `Ferie di ${firstName(nome)} segnate e confermate` : `Proposta di ${firstName(nome)} segnata`);
+    render();   // resto nella pagina dove sono
+  }catch(e2){ $('propSend').disabled = false; err('Invio non riuscito: ' + (e2.message || 'riprova')); }
+};
+
+/* ---------- fogli ---------- */
+function showSheet(id){
+  if($(id).hidden) navPush();   // solo quando si apre davvero un foglio nuovo, non quando si aggiorna
+  document.querySelectorAll('.sheet').forEach(s => s.hidden = s.id !== id);
+}
+function closeSheets(){ document.querySelectorAll('.sheet').forEach(s => s.hidden = true); dayOpen = null; reqOpen = null; evOpen = null; }
+document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e => { if(e.target.closest('[data-close]')) closeSheets(); }));
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeSheets(); });
+$('acct').onclick = () => showSheet('menuSheet');
+$('logoutBtn').onclick = () => { closeSheets(); backend && backend.logout(); };
+addEventListener('online', () => $('offline').hidden = true);
+addEventListener('offline', () => $('offline').hidden = false);
+$('offline').hidden = navigator.onLine;
+let rT; addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => tab === 'cal' && renderCal(), 150); });
+
+function gate(state, info){
+  $('gate').hidden = !state;
+  ['loading','login','denied','error'].forEach(s => $('gate-'+s).hidden = s !== state);
+  if(state === 'denied') $('gate-email').textContent = info || '';
+  if(state === 'loading') $('gate-loading-msg').textContent = info || 'Apro il calendario…';
+  if(state === 'error' && info) $('gate-error-msg').textContent = info;
+}
+function signedIn(user, isAdmin){
+  me = user; admin = isAdmin;
+  refreshMe();
+  $('fab').hidden = false;
+  setTab(!admin && (tab === 'dec' || tab === 'rie' || tab === 'ges') ? 'cal' : tab);
+}
+function refreshMe(){
+  if(!me) return;
+  me.nome = nomeDi(me.email, me.nomeGoogle || me.nome);
+  $('acct').textContent = firstName(me.nome).charAt(0).toUpperCase();
+  if(!$('demoRole').hidden) $('m-email').textContent = `Prova: ${me.nome}${admin ? ' · titolare' : ''}`;
+  else $('m-email').textContent = `${me.nome} · ${me.email}${admin ? ' · titolare' : ''}`;
+}
+
+/* ---------- dati: Firestore oppure modalità prova locale ---------- */
+const LOCAL_HOST = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+const DEMO = LOCAL_HOST && new URLSearchParams(location.search).has('prova');
+if(DEMO) startDemo(); else startFirebase();
+
+function startDemo(){
+  // Prova sul PC senza login: dati finti, restano solo in questo browser; Google Calendar e mail sono simulati.
+  const KEY = 'ferie-prova-2';
+  const people = [
+    ['fra@prova','Francesca Piadavolio'], ['lor@prova','Lorenzo Morelli'], ['sol@prova','Soledad Del Prete'], ['rob@prova','Roberto Baiocchi'],
+    ['kel@prova','Kelly Sapigna'], ['ali@prova','Alice Lucchi'], ['ade@prova','Adele Pandolfi'],
+  ];
+  const boss = { uid:'u-jac', email:'jac@prova', nome:'Jacopo Bugli' };
+  let saved = null; try{ saved = JSON.parse(lsGet(KEY) || 'null'); }catch(e){}
+  if(!saved){
+    const t = TODAY(), d = n => addDays(t, n), now = new Date().toISOString();
+    const staff = Object.fromEntries(people.map(([e, n]) => [e, { nome: n, ruolo:'dipendente' }]));
+    staff['jac@prova'] = { nome:'Jacopo Bugli', ruolo:'titolare' }; staff['cla@prova'] = { nome:'Claudio Manenti', ruolo:'titolare' };
+    const mk = (i, dal, al, stato, extra) => ({ id: Math.random().toString(36).slice(2, 10), uid:'u-'+i, email: people[i][0], nome: people[i][1].split(' ')[0].toLowerCase(), dal, al, stato, creata: now, ...extra });
+    const list = [
+      mk(0, d(5), d(9), 'confermata', { eventoId:'demo' }), mk(1, d(7), d(8), 'proposta'),
+      mk(2, d(20), d(30), 'proposta'), mk(5, d(22), d(25), 'confermata', { eventoId:'demo' }),
+      mk(3, d(-6), d(-2), 'confermata', { eventoId:'demo' }), mk(6, d(40), d(47), 'rifiutata', { motivo:'Periodo di eventi, ne parliamo' }),
+    ];
+    const y = new Date().getFullYear();
+    saved = { R: list, NOTE: { [list[2].id]: 'Matrimonio di mia cugina in Spagna, posso spostarmi di un paio di giorni.' }, STAFF: staff,
+      BLOCCHI: [{ id:'b1', dal:`${y}-12-20`, al:`${y+1}-01-06`, motivo:'Feste di Natale' }], role: 'dip' };
+  }
+  R = saved.R; STAFF = saved.STAFF; BLOCCHI = saved.BLOCCHI;
+  if(!saved.EVENTI){ const y = new Date().getFullYear(); saved.EVENTI = [{ id:'e1', titolo:'Serata tiki', dal: addDays(TODAY(), 3), al: addDays(TODAY(), 3), ora:'19:00', oraFine:'', note:'Inizio alle 19, servono due persone al bancone.', eventoId:'demo' }]; }
+  EVENTI = saved.EVENTI;
+  const allNote = saved.NOTE;
+  const save = () => lsSet(KEY, JSON.stringify({ R, NOTE: allNote, STAFF, BLOCCHI, EVENTI, role: saved.role }));
+  const visNote = () => admin ? allNote : Object.fromEntries(Object.entries(allNote).filter(([id]) => R.find(r => r.id === id && isMine(r))));
+  const login = () => {
+    const isAdmin = saved.role === 'admin';
+    const u = isAdmin ? { ...boss } : { uid:'u-0', email: people[0][0], nome: people[0][1] };
+    me = u; admin = isAdmin; NOTE = visNote(); signedIn(u, isAdmin);
+  };
+  const id = () => Math.random().toString(36).slice(2, 10);
+  const after = () => { save(); NOTE = visNote(); refreshMe(); render(); };
+  backend = {
+    create: async (r, nota) => { r.id = id(); R = [...R, r]; if(nota) allNote[r.id] = nota; after(); },
+    update: async (rid, patch) => { R = R.map(r => r.id === rid ? { ...r, ...patch } : r); after(); },
+    remove: async r => { R = R.filter(x => x.id !== r.id); delete allNote[r.id]; after(); },
+    addEvent: async () => 'demo',
+    addCalEvent: async () => 'demo',
+    moveEvent: async () => {},
+    delEvent: async () => {},
+    addEvento: async e => { EVENTI = [...EVENTI, { ...e, id: id() }]; after(); },
+    updEvento: async (eid, patch) => { EVENTI = EVENTI.map(e => e.id === eid ? { ...e, ...patch } : e); after(); },
+    delEvento: async eid => { EVENTI = EVENTI.filter(e => e.id !== eid); after(); },
+    addBlocco: async b => { BLOCCHI = [...BLOCCHI, { ...b, id: id() }]; after(); },
+    delBlocco: async bid => { BLOCCHI = BLOCCHI.filter(b => b.id !== bid); after(); },
+    setPersona: async (email, p) => { STAFF = { ...STAFF, [email]: p }; after(); },
+    delPersona: async email => { const s = { ...STAFF }; delete s[email]; STAFF = s; after(); },
+    logout: async () => { try{ localStorage.removeItem(KEY); }catch(e){} location.reload(); },
+  };
+  $('demoRole').hidden = false;
+  $('demoRole').onclick = () => { saved.role = saved.role === 'admin' ? 'dip' : 'admin'; save(); closeSheets(); login(); toast(saved.role === 'admin' ? 'Ora sei un titolare' : 'Ora sei Francesca (dipendente)'); };
+  $('notice').innerHTML = '<div class="banner">Modalità prova sul PC: dati finti, solo in questo browser. Dal menu in alto a destra puoi passare da dipendente a titolare; "Esci" azzera tutto.</div>';
+  gate(null);
+  login();
+}
+
+async function startFirebase(){
+  gate('loading');
+  const FB_V = '10.12.2';
+  let unsubs = [];
+  try{
+    const { firebaseConfig } = await import('../firebase-config.js');
+    const [{ initializeApp }, A, S] = await Promise.all([
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-app.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-auth.js`),
+      import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-firestore.js`),
+    ]);
+    const app = initializeApp(firebaseConfig);
+    const auth = A.getAuth(app);
+    const db = S.getFirestore(app);
+    const reqs = S.collection(db, 'bar_ferie_richieste');
+    const notes = S.collection(db, 'bar_ferie_note');
+    const staffC = S.collection(db, 'bar_ferie_staff');
+    const blkC = S.collection(db, 'bar_ferie_blocchi');
+    const evC = S.collection(db, 'bar_ferie_eventi');
+    const nice = e => new Error(e && e.code === 'permission-denied' ? 'permesso negato' : (e && e.message) || 'controlla la connessione');
+    const run = async p => { try{ return await p; }catch(e){ throw nice(e); } };
+
+    // Google Calendar: chiedo il permesso al titolare solo quando serve, e lo tengo per 50 minuti.
+    let calTok = null, calExp = 0;
+    const CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+    async function calToken(){
+      if(calTok && Date.now() < calExp) return calTok;
+      const p = new A.GoogleAuthProvider(); p.addScope(CAL_SCOPE); p.setCustomParameters({ login_hint: auth.currentUser.email });
+      let res;
+      try{ res = await A.reauthenticateWithPopup(auth.currentUser, p); }
+      catch(e){ throw new Error(e.code === 'auth/popup-blocked' ? 'il browser ha bloccato la finestra di Google' : e.code === 'auth/popup-closed-by-user' ? 'finestra di Google chiusa' : e.code === 'auth/user-mismatch' ? 'hai scelto un altro account Google' : 'permesso Google non ottenuto'); }
+      calTok = A.GoogleAuthProvider.credentialFromResult(res)?.accessToken; calExp = Date.now() + 50*60e3;
+      if(!calTok) throw new Error('permesso Google non ottenuto');
+      return calTok;
+    }
+    async function calFetch(path, opts = {}){
+      const tok = await calToken();
+      const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events${path}`, { ...opts, headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' } });
+      if(r.status === 401){ calTok = null; throw new Error('permesso Google scaduto, riprova'); }
+      if(r.status === 404 || r.status === 410) return null;
+      if(!r.ok){ let m = ''; try{ m = (await r.json()).error.message; }catch(e){} throw new Error(r.status === 403 ? 'il tuo account non può modificare il calendario Ferie / Eventi' : m || 'errore ' + r.status); }
+      return r.status === 204 ? null : r.json();
+    }
+
+    backend = {
+      create: async (r, nota) => {
+        const ref = S.doc(reqs);
+        const b = S.writeBatch(db);
+        b.set(ref, r);
+        if(nota) b.set(S.doc(notes, ref.id), { uid: auth.currentUser.uid, testo: nota });
+        await run(b.commit());
+      },
+      update: (id, patch) => run(S.updateDoc(S.doc(reqs, id), patch)),
+      remove: async (r, hasNote) => {
+        const b = S.writeBatch(db);
+        b.delete(S.doc(reqs, r.id));
+        if(hasNote) b.delete(S.doc(notes, r.id));
+        await run(b.commit());
+      },
+      addEvent: async r => {
+        const ev = await calFetch('', { method:'POST', body: JSON.stringify({
+          summary: `Ferie – ${r.nome}`,
+          description: 'Ferie confermate dall\'app Ferie.',
+          start: { date: r.dal }, end: { date: addDays(r.al, 1) },
+          transparency: 'transparent',
+        }) });
+        return ev.id;
+      },
+      // Evento generico (titolari): con l'ora diventa un appuntamento, senza ora un evento di giornata intera.
+      addCalEvent: async e => {
+        const piuUnOra = t => { const [h, m] = t.split(':').map(Number); return h >= 23 ? '23:59' : `${pad(h + 1)}:${pad(m)}`; };
+        const tz = 'Europe/Rome';
+        const quando = e.ora
+          ? { start: { dateTime: `${e.dal}T${e.ora}:00`, timeZone: tz }, end: { dateTime: `${e.al}T${e.oraFine || piuUnOra(e.ora)}:00`, timeZone: tz } }
+          : { start: { date: e.dal }, end: { date: addDays(e.al, 1) } };
+        const ev = await calFetch('', { method:'POST', body: JSON.stringify({
+          summary: e.titolo,
+          description: (e.note ? e.note + '\n\n' : '') + 'Evento aggiunto dall\'app Ferie.',
+          ...quando,
+        }) });
+        return ev.id;
+      },
+      // Sposta le date di un evento ferie già nel calendario (diventa di giornata intera, come quelli creati dall'app).
+      moveEvent: (id, dal, al) => calFetch('/' + encodeURIComponent(id), { method:'PATCH', body: JSON.stringify({ start: { date: dal, dateTime: null }, end: { date: addDays(al, 1), dateTime: null } }) }),
+      addEvento: e => run(S.addDoc(evC, e)),
+      updEvento: (id, patch) => run(S.updateDoc(S.doc(evC, id), patch)),
+      delEvento: id => run(S.deleteDoc(S.doc(evC, id))),
+      delEvent: id => calFetch('/' + encodeURIComponent(id), { method:'DELETE' }),
+      addBlocco: b => run(S.addDoc(blkC, b)),
+      delBlocco: id => run(S.deleteDoc(S.doc(blkC, id))),
+      setPersona: (email, p) => run(S.setDoc(S.doc(staffC, email), p)),
+      delPersona: email => run(S.deleteDoc(S.doc(staffC, email))),
+      logout: () => A.signOut(auth),
+    };
+
+    const login = async () => {
+      const provider = new A.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt:'select_account' });
+      $('gate-login-err').hidden = true;
+      try{ await A.signInWithPopup(auth, provider); }
+      catch(e){
+        if(e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') return;
+        if(e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-environment'){ try{ await A.signInWithRedirect(auth, provider); return; }catch(e2){ e = e2; } }
+        $('gate-login-err').hidden = false;
+        $('gate-login-err').textContent = e.code === 'auth/network-request-failed' ? 'Accesso non riuscito: sei senza internet.' : e.code === 'auth/unauthorized-domain' ? 'Questo indirizzo non è ancora abilitato in Firebase (Authentication › Settings › Domini autorizzati).' : 'Accesso non riuscito. Riprova.';
+      }
+    };
+    $('loginBtn').onclick = login;
+    $('switchBtn').onclick = async () => { try{ await A.signOut(auth); }catch(e){} login(); };
+    try{ await A.getRedirectResult(auth); }catch(e){}
+
+    A.onAuthStateChanged(auth, async user => {
+      unsubs.forEach(u => u()); unsubs = []; calTok = null;
+      closeSheets();
+      if(!user){ me = null; R = []; NOTE = {}; STAFF = {}; BLOCCHI = []; EVENTI = []; $('fab').hidden = true; gate('login'); return; }
+      gate('loading', 'Carico le ferie…');
+      // Sono un titolare? Lo dicono le regole di Firestore: solo i titolari possono leggere bar_ferie_ruoli/titolare.
+      let isAdmin = false;
+      try{ await S.getDoc(S.doc(db, 'bar_ferie_ruoli', 'titolare')); isAdmin = true; }
+      catch(e){ if(e.code !== 'permission-denied'){ gate('error', 'Il calendario non è raggiungibile. Controlla la connessione e riprova.'); return; } }
+      const profile = { uid: user.uid, email: (user.email || '').toLowerCase(), nomeGoogle: user.displayName || (user.email || '').split('@')[0] };
+      let first = true;
+      unsubs.push(S.onSnapshot(reqs, snap => {
+        R = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+        if(first){ first = false; gate(null); signedIn(profile, isAdmin); } else render();
+      }, err => {
+        if(err.code === 'permission-denied') gate('denied', user.email);
+        else gate('error', 'Il calendario non è raggiungibile. Controlla la connessione e riprova.');
+      }));
+      unsubs.push(S.onSnapshot(staffC, snap => { STAFF = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); refreshMe(); render(); }, () => {}));
+      unsubs.push(S.onSnapshot(blkC, snap => { BLOCCHI = snap.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, () => {}));
+      unsubs.push(S.onSnapshot(evC, snap => { EVENTI = snap.docs.map(d => ({ ...d.data(), id: d.id })); render(); }, () => {}));
+      const nq = isAdmin ? notes : S.query(notes, S.where('uid', '==', user.uid));
+      unsubs.push(S.onSnapshot(nq, snap => { NOTE = Object.fromEntries(snap.docs.map(d => [d.id, d.data().testo])); render(); }, () => {}));
+    });
+  }catch(err){ console.error(err); gate('error', 'Non riesco ad avviare l\'app. Controlla la connessione a internet e riprova.'); }
+}
+
+</script>
+</body>
+</html>

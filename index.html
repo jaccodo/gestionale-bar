@@ -464,9 +464,10 @@ textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 1px var(--a
 .grado-sel button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:var(--bg);cursor:pointer;font:inherit;font-weight:800;color:var(--muted)}
 .grado-sel button.on{background:var(--g);border-color:var(--g);color:#fff}
 .grado-lbl{font-size:.8rem;color:var(--muted);margin-top:2px}
-/* Responsabili: solo la sezione Criticità, niente schede, barra in basso né cambio password */
-body.resp header .tabs,body.resp #bnav,body.resp #pwCambia{display:none!important}
-body.resp main{padding-bottom:24px}
+/* Dipendenti e responsabili: solo le loro sezioni, niente schede dei conti né cambio password;
+   con una sola sezione niente barra in basso. */
+body.staff header .tabs,body.staff #pwCambia,body.staff1 #bnav{display:none!important}
+body.staff1 main{padding-bottom:24px}
 .btn.grigio{background:#8a919e;border-color:#8a919e;color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -543,6 +544,8 @@ body.lim .solo-pieno{display:none!important}
     <section id="v-vini" class="v-app" hidden></section>
     <section id="v-catalogo" class="v-app" hidden></section>
     <section id="v-criticita" hidden></section>
+    <section id="v-ferie" class="v-app" hidden></section>
+    <section id="v-orari" class="v-app" hidden></section>
   </div>
 </main>
 <nav class="bnav" id="bnav" aria-label="Sezioni"></nav>
@@ -1023,8 +1026,9 @@ function render0(){
   $('next').disabled = lvl === 'm' ? month >= cur : lvl === 'y' ? y >= +cur.slice(0, 4) : yearsStart + 11 >= +cur.slice(0, 4);
   $('oggi').hidden = lvl === 'm' && month === cur;
   if(LIM && view === 'spese') view = 'home';
-  if(RESP) view = 'criticita';
-  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita']){
+  // Dipendenti: solo le loro sezioni (con una sola, niente Home).
+  if(STAFF && !STAFF.includes(view) && !(view === 'home' && STAFF.length > 1)) view = STAFF.length > 1 ? 'home' : STAFF[0];
+  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari']){
     $('tab-' + v)?.setAttribute('aria-selected', view === v);
     $('v-' + v).hidden = view !== v || (v === 'stipendi' && rsOpen);
   }
@@ -1464,6 +1468,8 @@ const ICO = {
   riepilogo: '<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="7" rx=".5"/><rect x="10.5" y="6" width="3" height="12" rx=".5"/><rect x="15.5" y="13" width="3" height="5" rx=".5"/>',
   vini: '<path d="M7.5 3.5h9l-.6 5.2a3.9 3.9 0 0 1-7.8 0z"/><path d="M12 12.6v7M8.5 20.5h7"/><path d="M8 7.5h8"/>',
   catalogo: '<path d="M12 3 20 7.2v9.6L12 21l-8-4.2V7.2z"/><path d="M4 7.2 12 11.4l8-4.2M12 11.4V21"/>',
+  ferie: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>',
+  orari: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   criticita: '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   brioche: '<path d="M4 15c0-4.5 3.6-8 8-8s8 3.5 8 8"/><path d="M4 15c2 2 5 3 8 3s6-1 8-3"/><path d="M9 8.2 10.5 17M15 8.2 13.5 17"/>',
 };
@@ -1476,6 +1482,8 @@ const SEZ = [
   { v: 'stipendi', nome: 'Stipendi', sub: 'buste paga, F24 e compensi soci' },
   { v: 'riepilogo', nome: 'Riepilogo', sub: 'ricavi, costi, utile, costo al giorno' },
   { v: 'criticita', nome: 'Criticità', sub: 'problemi dei turni, grado da 1 a 5' },
+  { v: 'ferie', nome: 'Ferie', sub: 'richieste, conferme, eventi' },
+  { v: 'orari', nome: 'Orari dipendenti', sub: 'turni, entrate e uscite, report' },
   { v: 'brioche', nome: 'Brioche', sub: 'brioche giornaliere dei pasticceri' },
   { v: 'vini', nome: 'Carta dei vini', sub: 'vini, costi e prezzi' },
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
@@ -1519,7 +1527,7 @@ function aggiornaBarra(l){
   lsSet('bar-barra', JSON.stringify(BARRA)); disegnaBarra();
 }
 function disegnaBarra(){
-  const voci = [{ v: 'home', nome: 'Home' }, ...BARRA.map(v => SEZ.find(x => x.v === v)).filter(x => x && !(LIM && x.a2))];
+  const voci = [{ v: 'home', nome: 'Home' }, ...(STAFF ? sezOrdinate().filter(x => STAFF.includes(x.v)).slice(0, 4) : BARRA.map(v => SEZ.find(x => x.v === v)).filter(x => x && !(LIM && x.a2)))];
   $('bnav').innerHTML = voci.map(x => `<button type="button" data-vai="${x.v}"${view === x.v ? ' aria-current="page"' : ''}>${svg(x.v)}<span>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</span></button>`).join('');
   document.body.classList.add('con-bnav');
 }
@@ -1528,10 +1536,10 @@ function renderHome(){
   const oggi = TODAY(), g = G[oggi];
   const nome = (me?.nome || '').split(' ')[0];
   const ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
-  const riga = hasInc(g) ? `Oggi: ${eur(LIM ? (g.incasso1 || 0) : tot(g))} di incassi.` : 'Oggi non ci sono ancora incassi segnati.';
+  const riga = STAFF ? '' : hasInc(g) ? `Oggi: ${eur(LIM ? (g.incasso1 || 0) : tot(g))} di incassi.` : 'Oggi non ci sono ancora incassi segnati.';
   $('v-home').innerHTML = `<p class="home-hi">${saluto}${nome ? ' ' + esc(nome) : ''} · ${esc(fLong.format(parse(oggi)))}. ${riga}</p>
-    <div class="home-grid">${sezOrdinate().map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${x.sub}</span></button>`).join('')}</div>
-    <div class="home-links"><button type="button" class="home-pers" id="homeApri">Riordina la Home</button><button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button></div>`;
+    <div class="home-grid">${sezOrdinate().filter(x => !STAFF || STAFF.includes(x.v)).map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${x.sub}</span></button>`).join('')}</div>
+    ${STAFF ? '' : `<div class="home-links"><button type="button" class="home-pers" id="homeApri">Riordina la Home</button><button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button></div>`}`;
 }
 $('v-home').addEventListener('click', e => {
   if(e.target.closest('#barraApri')) return apriBarra();
@@ -1570,6 +1578,8 @@ const ESTERNE = {
   brioche: { dir: 'brioche', titolo: 'Brioche', prova: true },
   vini: { dir: 'vini', titolo: 'Carta dei vini', prova: true },
   catalogo: { dir: 'catalogo', titolo: 'Catalogo prodotti' },
+  ferie: { dir: 'ferie', titolo: 'Ferie', prova: true },
+  orari: { dir: 'orari', titolo: 'Orari dipendenti', prova: true },
 };
 const cornici = {};
 function renderEsterna(v){
@@ -1593,6 +1603,8 @@ addEventListener('resize', altezzaCornice);
 // Responsabili: impronta SHA-256 dell'email (l'indirizzo non è scritto nel codice pubblico). Vedono solo questa sezione.
 const RESP_IMPRONTE = ['40ffac044b3e2e65faa22c2a30c45e0fd030176ebd6b4af04084124bc0f7ab28', '8f38be487bb5b1a1de2293117138243eaa16fdf2f2eab3cbe41ca64e6d0b4b32'];
 let RESP = false;
+let STAFF = null;          // null = socio; altrimenti le sezioni che può vedere (dipendenti, responsabili)
+let crCaricate = false;
 let CR = [];
 const GRADI = ['', 'poco rilevante', 'bassa', 'media', 'alta', 'rilevanza massima'];
 const pallini = g => `<span class="pall g${g}" aria-label="Grado ${g} su 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= g ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -1604,7 +1616,7 @@ function renderCriticita(){
     .sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.turno).localeCompare(String(a.turno)) || String(b.creata || '').localeCompare(String(a.creata || '')));
   const n = lista.length, media = n ? lista.reduce((t, c) => t + (c.grado || 0), 0) / n : 0, gravi = lista.filter(c => c.grado >= 4).length;
   const oggi = TODAY();
-  const mancaOggi = RESP && !CR.some(c => c.data === oggi && mioCr(c));
+  const mancaOggi = RESP && crCaricate && !CR.some(c => c.data === oggi && mioCr(c));
   let h = `<div class="cr-top"><div class="cr-sum">${n ? `<b>${n}</b> criticità · grado medio <b>${(Math.round(media * 10) / 10).toLocaleString('it-IT')}</b> · gravi (4-5) <b>${gravi}</b>` : 'Nessuna criticità in questo periodo.'}</div><button class="btn" id="crNuova" type="button">+ Nuova criticità</button></div>`;
   if(mancaOggi) h += `<div class="cr-avviso">Oggi non hai ancora segnato la criticità del tuo turno.</div>`;
   if(!n) h += `<div class="cr-vuoto">Qui compaiono le criticità dei turni segnate dalle responsabili.</div>`;
@@ -1665,11 +1677,12 @@ $('crDel').onclick = async () => {
   try{ await backend.delCr(crEdit.id); $('dlgCr').close(); toast('Criticità eliminata'); }
   catch(er){ $('crErr').textContent = 'Non eliminata: ' + (er.message || 'riprova'); $('crErr').hidden = false; }
 };
-// Accesso delle responsabili: niente password dell'app (non vedono i conti), solo Criticità.
-function signedInResp(u){
-  me = u; RESP = true; LIM = false; sbloccato = true;
-  view = 'criticita'; calLevel = 'm'; month = TODAY().slice(0, 7);
-  document.body.classList.add('resp');
+// Accesso di dipendenti e responsabili: niente password dell'app (non vedono i conti), solo le loro sezioni:
+// Ferie e Orari per chi è tra i dipendenti di quelle sezioni, Criticità per le responsabili.
+function signedInStaff(u, sezioni){
+  me = u; STAFF = sezioni; RESP = sezioni.includes('criticita'); LIM = false; sbloccato = true;
+  view = sezioni.length > 1 ? 'home' : sezioni[0]; calLevel = 'm'; month = TODAY().slice(0, 7);
+  document.body.classList.add('staff'); document.body.classList.toggle('staff1', sezioni.length === 1);
   $('acct').textContent = (u.nome || u.email || '?').charAt(0).toUpperCase();
   $('m-email').textContent = u.email;
   gate(null); render();
@@ -2934,7 +2947,10 @@ function startDemo(){
     delCr: async id => { CR = CR.filter(c => c.id !== id); storeCr(); },
   });
   gate(null);
-  if(new URLSearchParams(location.search).has('resp')) return signedInResp({ email: 'prova@locale', nome: 'Prova' });
+  // ?prova&resp = come una responsabile, ?prova&dip = come un dipendente
+  crCaricate = true;
+  if(new URLSearchParams(location.search).has('resp')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['criticita', 'ferie', 'orari']);
+  if(new URLSearchParams(location.search).has('dip')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['ferie', 'orari']);
   signedIn({ email: 'prova@locale', nome: 'Prova' });
 }
 
@@ -3020,30 +3036,47 @@ async function startFirebase(){
       if(unsub){ unsub(); unsub = null; }
       unsubs.forEach(u => u()); unsubs = [];
       for(const d of ['dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
-      if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; RESP = false; document.body.classList.remove('resp'); rsOpen = false; gate('login'); return; }
+      if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; RESP = false; STAFF = null; crCaricate = false; document.body.classList.remove('staff', 'staff1'); rsOpen = false; gate('login'); return; }
       gate('loading', 'Carico gli incassi…');
       // Criticità: dal server solo le recenti (ultimi due mesi), dalla copia sul dispositivo tutte.
       const daCr = shiftMonth(TODAY().slice(0, 7), -2) + '-01';
       const ascoltaCr = (dopo, errore) => {
         unsubs.push(S.onSnapshot(S.query(crCol, S.where('data', '>=', daCr)), () => {}, errore || (() => {})));
-        unsubs.push(S.onSnapshot(crCol, { source: 'cache' }, q => { CR = q.docs.map(d => ({ ...d.data(), id: d.id })); dopo ? dopo() : renderPresto(); }, () => {}));
+        unsubs.push(S.onSnapshot(crCol, { source: 'cache' }, q => { CR = q.docs.map(d => ({ ...d.data(), id: d.id })); crCaricate = true; dopo ? dopo() : renderPresto(); }, () => {}));
       };
-      // Responsabili (Francesca, Soledad): solo le criticità, niente altri dati.
-      const utente = user;
-      impronta(user.email).then(imp => {
+      /* Chi entra? Socio (titolare) se può leggere bar_ferie_ruoli/titolare (lo decidono le regole); altrimenti
+         dipendente: Ferie se è in bar_ferie_staff, Orari se è in bar_orari_staff, Criticità se è una responsabile.
+         Il ruolo si ricorda sul dispositivo (apertura veloce) e si ricontrolla in sottofondo: se cambia, si ricarica. */
+      const utente = user, KEY_RUOLO = 'bar-ruolo-' + user.uid;
+      const scopriRuolo = async () => {
+        try{ await S.getDoc(S.doc(db, 'bar_ferie_ruoli', 'titolare')); return 'socio'; }
+        catch(e){ if(e?.code !== 'permission-denied') throw e; }
+        const em = String(user.email || '').toLowerCase(), r = [];
+        const esiste = async ref => { try{ return (await S.getDoc(ref)).exists(); }catch(e){ return false; } };
+        if(RESP_IMPRONTE.includes(await impronta(em))) r.push('criticita');
+        if(await esiste(S.doc(db, 'bar_ferie_staff', em))) r.push('ferie');
+        if(await esiste(S.doc(db, 'bar_orari_staff', em))) r.push('orari');
+        return r;
+      };
+      const entra = r => {
         if(auth.currentUser !== utente) return;
-        if(RESP_IMPRONTE.includes(imp)){
-          gate('loading', 'Carico le criticità…');
-          let primo = true;
-          ascoltaCr(() => { if(primo){ primo = false; signedInResp({ email: user.email, nome: user.displayName }); } else renderPresto(); },
-            err => gate(err?.code === 'permission-denied' ? 'denied' : 'error', err?.code === 'permission-denied' ? user.email : 'Non riesco a caricare le criticità. Controlla la connessione e riprova.'));
+        if(r === 'socio'){ ascoltaCr(); soci(); return; }
+        if(!Array.isArray(r) || !r.length) return gate('denied', user.email);
+        if(r.includes('criticita')){
+          ascoltaCr();
           // La prima volta su questo dispositivo la copia è vuota: si legge dal server.
           S.getDocs(S.query(crCol, S.where('data', '>=', daCr))).catch(() => {});
-          return;
         }
-        ascoltaCr();
-        soci();
-      });
+        signedInStaff({ email: user.email, nome: user.displayName }, r);
+      };
+      let salvato = null; try{ salvato = JSON.parse(lsGet(KEY_RUOLO) || 'null'); }catch(e){}
+      if(salvato){
+        entra(salvato);
+        scopriRuolo().then(r => { if(auth.currentUser === utente && JSON.stringify(r) !== JSON.stringify(salvato)){ lsSet(KEY_RUOLO, JSON.stringify(r)); location.reload(); } }).catch(() => {});
+      } else {
+        gate('loading', 'Controllo l\'accesso…');
+        scopriRuolo().then(r => { lsSet(KEY_RUOLO, JSON.stringify(r)); entra(r); }).catch(() => entra('socio'));
+      }
       function soci(){
       /* Letture ridotte (piano gratuito Firebase: 50.000 letture al giorno, condivise con le altre app).
          Giorni, spese, fatture e stipendi si leggono dalla copia salvata sul dispositivo (gratis); dal server
@@ -3115,7 +3148,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v49';
+const APP_VER = 'bar-v50';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

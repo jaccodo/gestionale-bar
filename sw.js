@@ -1,8 +1,8 @@
 // Cache dei file dell'app: dopo la prima apertura si apre anche senza internet.
 // Quando modifichi i file cambia la versione qui sotto, così il telefono scarica l'aggiornamento.
-const CACHE = 'bar-v49';
+const CACHE = 'bar-v50';
 const FILES = ['./', 'index.html', 'firebase-config.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
-  'brioche/', 'vini/', 'catalogo/', 'catalogo/bolla-config.js'];
+  'brioche/', 'vini/', 'catalogo/', 'catalogo/bolla-config.js', 'ferie/', 'orari/'];
 const RUNTIME = 'bar-lib-v1';
 
 self.addEventListener('install', e => {
