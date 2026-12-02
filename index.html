@@ -470,6 +470,8 @@ textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 1px var(--a
 .cr-item .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
 .cr-item .h b{color:var(--g);font-size:.82rem}
 .cr-item .t{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.4}
+.cr-item .au{font-size:.78rem;color:var(--muted)}
+.cr-item .au b{color:var(--fg);font-weight:600}
 .cr-vuoto{color:var(--muted);text-align:center;padding:30px 10px}
 .grado-sel{display:flex;gap:8px;align-items:center}
 .grado-sel button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:var(--bg);cursor:pointer;font:inherit;font-weight:800;color:var(--muted)}
@@ -1627,6 +1629,8 @@ let crCaricate = false;
 let CR = [];
 const GRADI = ['', 'poco rilevante', 'bassa', 'media', 'alta', 'rilevanza massima'];
 const pallini = g => `<span class="pall g${g}" aria-label="Grado ${g} su 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= g ? 'on' : ''}"></i>`).join('')}</span>`;
+// Chi ha scritto la criticità: il nome dell'account Google, altrimenti l'email (senza la parte dopo la @).
+const autoreCr = c => String(c.nome || '').trim() || String(c.email || '').split('@')[0] || 'sconosciuto';
 const mioCr = c => !RESP || String(c.email || '').toLowerCase() === String(me?.email || '').toLowerCase();
 const fOra = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' });
 function renderCriticita(){
@@ -1644,8 +1648,9 @@ function renderCriticita(){
     if(c.data !== giorno){ if(giorno) h += '</div>'; giorno = c.data; h += `<div class="cr-day">${esc(fLong.format(parse(c.data)))}</div><div class="cr-list">`; }
     const quando = c.creata ? fOra.format(new Date(c.creata)) : '';
     h += `<button type="button" class="cr-item g${c.grado}" data-cr="${esc(c.id)}"${mioCr(c) ? '' : ' disabled'}>
-      <span class="h">${pallini(c.grado)}<b>${GRADI[c.grado] || ''}</b><span>· ${c.turno === 'pomeriggio' ? 'Pomeriggio' : 'Mattina'}</span><span>· ${esc((c.nome || c.email || '').split(' ')[0])}${quando ? ' ' + quando : ''}</span></span>
-      <span class="t">${esc(c.testo || '')}</span></button>`;
+      <span class="h">${pallini(c.grado)}<b>${GRADI[c.grado] || ''}</b><span>· ${c.turno === 'pomeriggio' ? 'Pomeriggio' : 'Mattina'}</span></span>
+      <span class="t">${esc(c.testo || '')}</span>
+      <span class="au">Scritta da <b>${esc(autoreCr(c))}</b>${quando ? ' · ore ' + quando : ''}</span></button>`;
   }
   if(giorno) h += '</div>';
   $('v-criticita').innerHTML = h;
@@ -3205,7 +3210,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v57';
+const APP_VER = 'bar-v58';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
