@@ -1,6 +1,6 @@
 // Cache dei file dell'app: dopo la prima apertura si apre anche senza internet.
 // Quando modifichi i file cambia la versione qui sotto, così il telefono scarica l'aggiornamento.
-const CACHE = 'bar-v58';
+const CACHE = 'bar-v59';
 const FILES = ['./', 'index.html', 'firebase-config.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'brioche/', 'vini/', 'catalogo/', 'catalogo/bolla-config.js', 'ferie/', 'orari/'];
 const RUNTIME = 'bar-lib-v1';
@@ -36,7 +36,11 @@ self.addEventListener('fetch', e => {
   // se manca internet la copia salvata. Ogni pagina ha la sua copia, salvata senza i parametri (?prova).
   if (req.mode === 'navigate') {
     const chiave = url.origin + url.pathname.replace(/index\.html$/, '');
-    e.respondWith(fetch(req).then(res => {
+    // no-cache: il browser chiede sempre al sito se la pagina è cambiata (altrimenti per 10 minuti userebbe la sua copia
+    // e un aggiornamento appena pubblicato non arriverebbe subito).
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
+      // Se il sito rimanda altrove (es. indirizzo senza / finale) lo dico al browser, che ci va lui.
+      if (res.redirected) return Response.redirect(res.url, 302);
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(chiave, copy)); }
       return res;
     }).catch(() => caches.match(chiave).then(hit => hit || caches.match('./'))));
