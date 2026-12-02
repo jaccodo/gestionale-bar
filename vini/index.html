@@ -870,7 +870,7 @@ async function startFirebase(){
     const db = S.initializeFirestore(app, { localCache: S.persistentLocalCache({ tabManager: S.persistentMultipleTabManager() }) });
     const ref = S.collection(db, 'bar_vini');
     const pref = S.doc(db, 'bar_vini_impostazioni', 'parametri');
-    const queued = p => new Promise((res, rej) => { p.then(res, e => rej(new Error(e && e.code==='permission-denied' ? 'permesso negato' : 'controlla la connessione'))); if(!navigator.onLine) setTimeout(res, 300); });
+    const queued = p => new Promise((res, rej) => { p.then(res, e => rej(new Error(e && e.code==='permission-denied' ? 'permesso negato' : 'controlla la connessione'))); setTimeout(res, navigator.onLine ? 4000 : 250); });
     backend = {
       set: v => queued(S.setDoc(S.doc(ref, v.id), v)),
       del: id => queued(S.deleteDoc(S.doc(ref, id))),

@@ -968,7 +968,7 @@ function renderMerges(){
         if(np.offerte) np.offerte = np.offerte.map(o => o.f===from ? {...o, f:to} : o);
         b8.set(S.doc(ref, p.c), np); n++;
       });
-      const w = b8.commit(); if(navigator.onLine) await w;
+      await Promise.race([b8.commit(), new Promise(r => setTimeout(r, navigator.onLine ? 4000 : 250))]);
       toast(`${n} prodotti ora usano “${to}”`);
     }catch(e){ btn.disabled = false; toast('Unione non riuscita. Riprova.'); }
   });
@@ -1146,7 +1146,7 @@ async function applica(){
   try{
     const { S, db, ref } = fb; const b = S.writeBatch(db);
     docs.forEach(o => b.set(S.doc(ref, o.c), o));
-    const w = b.commit(); if(navigator.onLine) await w;
+    await Promise.race([b.commit(), new Promise(r => setTimeout(r, navigator.onLine ? 4000 : 250))]);
     const nc = d.righe.filter(r => r.on && r.stato==='chg').length, nn = d.righe.filter(r => r.on && r.stato==='new').length;
     closeSheets(); toast([nc ? `${nc} prezzi aggiornati` : '', nn ? `${nn} prodotti aggiunti` : ''].filter(Boolean).join(', '));
   }catch(e){
@@ -1240,7 +1240,7 @@ function showImport(on){
 function fbError(e){ return { code: e && e.code==='permission-denied' ? 'invalid_argument' : 'unavailable', message: e && e.message }; }
 function queued(promise){
   // Senza internet Firestore mette la modifica in coda e la invia dopo: non aspetto la conferma.
-  return new Promise((res, rej) => { promise.then(res, e => rej(fbError(e))); if(!navigator.onLine) setTimeout(res, 300); });
+  return new Promise((res, rej) => { promise.then(res, e => rej(fbError(e))); setTimeout(res, navigator.onLine ? 4000 : 250); });
 }
 
 $('acct').onclick = () => { backupHint(); openSheet('menuSheet', $('m-backup')); };

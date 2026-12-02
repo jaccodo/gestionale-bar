@@ -513,7 +513,7 @@ if(window.top === window.self) location.replace('../' + (location.search.include
   </div>
 </div>
 
-<div class="offline" id="offline" hidden>Sei senza internet: quello che vedi potrebbe non essere aggiornato.</div>
+<div class="offline" id="offline" hidden>Sei senza internet: puoi continuare a lavorare, le modifiche partono da sole appena torna la connessione.</div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
@@ -1445,14 +1445,26 @@ async function startFirebase(){
     ]);
     const app = initializeApp(firebaseConfig);
     const auth = A.getAuth(app);
-    const db = S.getFirestore(app);
+    // Copia dei dati sul dispositivo: l'app si apre e si usa anche senza internet (le modifiche partono dopo).
+    const db = S.initializeFirestore(app, { localCache: S.persistentLocalCache({ tabManager: S.persistentMultipleTabManager() }) });
     const reqs = S.collection(db, 'bar_ferie_richieste');
     const notes = S.collection(db, 'bar_ferie_note');
     const staffC = S.collection(db, 'bar_ferie_staff');
     const blkC = S.collection(db, 'bar_ferie_blocchi');
     const evC = S.collection(db, 'bar_ferie_eventi');
     const nice = e => new Error(e && e.code === 'permission-denied' ? 'permesso negato' : (e && e.message) || 'controlla la connessione');
-    const run = async p => { try{ return await p; }catch(e){ throw nice(e); } };
+    /* Salvataggi anche senza internet: Firestore scrive subito sul dispositivo (si vede subito nell'app) e manda
+       la modifica al server da solo appena torna la connessione. Per le scritture quindi non aspetto il server
+       oltre un attimo (senza rete) o 4 secondi (rete lenta o wifi senza internet); quando poi il server conferma
+       lo dico con un avviso, e se la rifiuta (es. permesso negato) avviso che quella modifica non è stata salvata.
+       Le letture (lettura = true) invece aspettano la risposta. */
+    let inCoda = 0;
+    const run = (p, lettura) => new Promise((res, rej) => {
+      let fatto = false;
+      const t = lettura ? 0 : setTimeout(() => { if(fatto) return; fatto = true; inCoda++; res(); }, navigator.onLine ? 4000 : 250);
+      p.then(v => { clearTimeout(t); if(!fatto){ fatto = true; res(v); return; } if(--inCoda === 0) toast('Connessione tornata: modifiche salvate ✓'); },
+        e => { clearTimeout(t); if(!fatto){ fatto = true; rej(nice(e)); return; } inCoda--; toast('Una modifica fatta senza internet non è stata salvata: ' + nice(e).message); });
+    });
 
     // Google Calendar: chiedo il permesso al titolare solo quando serve, e lo tengo per 50 minuti.
     let calTok = null, calExp = 0;
@@ -1549,9 +1561,15 @@ async function startFirebase(){
       if(!user){ me = null; R = []; NOTE = {}; STAFF = {}; BLOCCHI = []; EVENTI = []; $('fab').hidden = true; gate('login'); return; }
       gate('loading', 'Carico le ferie…');
       // Sono un titolare? Lo dicono le regole di Firestore: solo i titolari possono leggere bar_ferie_ruoli/titolare.
+      // Il ruolo si ricorda sul dispositivo: senza internet il controllo non si può fare e si usa l'ultimo.
       let isAdmin = false;
-      try{ await S.getDoc(S.doc(db, 'bar_ferie_ruoli', 'titolare')); isAdmin = true; }
-      catch(e){ if(e.code !== 'permission-denied'){ gate('error', 'Il calendario non è raggiungibile. Controlla la connessione e riprova.'); return; } }
+      const KR = 'ferie-titolare-' + user.uid;
+      try{ await S.getDoc(S.doc(db, 'bar_ferie_ruoli', 'titolare')); isAdmin = true; lsSet(KR, '1'); }
+      catch(e){
+        if(e.code === 'permission-denied') lsSet(KR, '0');
+        else if(lsGet(KR) != null) isAdmin = lsGet(KR) === '1';
+        else { gate('error', 'Il calendario non è raggiungibile. Controlla la connessione e riprova.'); return; }
+      }
       const profile = { uid: user.uid, email: (user.email || '').toLowerCase(), nomeGoogle: user.displayName || (user.email || '').split('@')[0] };
       let first = true;
       unsubs.push(S.onSnapshot(reqs, snap => {

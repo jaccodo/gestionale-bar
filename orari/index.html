@@ -369,7 +369,7 @@ if(window.top === window.self) location.replace('../' + (location.search.include
   </div>
 </div>
 
-<div class="offline" id="offline" hidden>Sei senza internet: quello che vedi potrebbe non essere aggiornato.</div>
+<div class="offline" id="offline" hidden>Sei senza internet: puoi continuare a lavorare, le modifiche partono da sole appena torna la connessione.</div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
@@ -1359,7 +1359,18 @@ async function startFirebase(){
     const col = S.collection(db, 'bar_orari_giorni'), colP = S.collection(db, 'bar_orari_persone'), colM = S.collection(db, 'bar_orari_modifiche'), colS = S.collection(db, 'bar_orari_staff'), colC = S.collection(db, 'bar_orari_coperture');
     const docStd = S.doc(db, 'bar_orari_standard', 'settimana');
     const nice = e => new Error(e && e.code === 'permission-denied' ? 'permesso negato' : (e && e.message) || 'controlla la connessione');
-    const run = async p => { try{ return await p; }catch(e){ throw nice(e); } };
+    /* Salvataggi anche senza internet: Firestore scrive subito sul dispositivo (si vede subito nell'app) e manda
+       la modifica al server da solo appena torna la connessione. Per le scritture quindi non aspetto il server
+       oltre un attimo (senza rete) o 4 secondi (rete lenta o wifi senza internet); quando poi il server conferma
+       lo dico con un avviso, e se la rifiuta (es. permesso negato) avviso che quella modifica non è stata salvata.
+       Le letture (lettura = true) invece aspettano la risposta. */
+    let inCoda = 0;
+    const run = (p, lettura) => new Promise((res, rej) => {
+      let fatto = false;
+      const t = lettura ? 0 : setTimeout(() => { if(fatto) return; fatto = true; inCoda++; res(); }, navigator.onLine ? 4000 : 250);
+      p.then(v => { clearTimeout(t); if(!fatto){ fatto = true; res(v); return; } if(--inCoda === 0) toast('Connessione tornata: modifiche salvate ✓'); },
+        e => { clearTimeout(t); if(!fatto){ fatto = true; rej(nice(e)); return; } inCoda--; toast('Una modifica fatta senza internet non è stata salvata: ' + nice(e).message); });
+    });
     // Elenco di chi può entrare come dipendente (bar_orari_staff/{email}): uguale ai dipendenti attivi con email.
     let syncT;
     const syncStaff = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
@@ -1429,17 +1440,24 @@ async function startFirebase(){
       (async () => {
         // Chi è? Titolare se può leggere le impostazioni; altrimenti dipendente se la sua email è in bar_orari_staff.
         const sem = S.doc(db, 'bar_orari_impostazioni', 'semina');
-        let semDoc = null;
-        try{ semDoc = await S.getDoc(sem); ruolo = 'tit'; mioPid = null; }
+        // Il ruolo si ricorda sul dispositivo: senza internet il controllo non si può fare e si usa l'ultimo.
+        const KR = 'orari-ruolo-' + user.uid;
+        let semDoc = null, salvato = null;
+        try{ salvato = JSON.parse(lsGet(KR) || 'null'); }catch(e){}
+        const usaSalvato = () => { if(!salvato) return false; ruolo = salvato.ruolo; mioPid = salvato.pid || null; return true; };
+        try{ semDoc = await S.getDoc(sem); ruolo = 'tit'; mioPid = null; lsSet(KR, JSON.stringify({ ruolo })); }
         catch(err){
-          if(err?.code !== 'permission-denied') return errore(err);
-          try{ const sd = await S.getDoc(S.doc(colS, user.email.toLowerCase())); if(!sd.exists()) return gate('denied', user.email); ruolo = 'dip'; mioPid = sd.data().pid; }
-          catch(e2){ return gate('denied', user.email); }
+          if(err?.code !== 'permission-denied'){ if(!usaSalvato()) return errore(err); }
+          else try{
+            const sd = await S.getDoc(S.doc(colS, user.email.toLowerCase()));
+            if(!sd.exists()){ lsSet(KR, 'null'); return gate('denied', user.email); }
+            ruolo = 'dip'; mioPid = sd.data().pid; lsSet(KR, JSON.stringify({ ruolo, pid: mioPid }));
+          }catch(e2){ if(e2?.code === 'permission-denied' || !usaSalvato()) return gate('denied', user.email); }
         }
         try{
           if(tit()){
             // Primo accesso in assoluto: carico i dipendenti iniziali (una volta sola).
-            if(!semDoc.exists()){
+            if(semDoc && !semDoc.exists()){
               const q = await S.getDocs(colP);
               if(q.empty){ const b = S.writeBatch(db); INIZIALI.forEach((nome, i) => b.set(S.doc(colP, slug(nome)), { nome, attivo: true, ordine: i + 1 })); b.set(sem, { fatto: S.serverTimestamp() }); await b.commit(); }
               else await S.setDoc(sem, { fatto: S.serverTimestamp() });

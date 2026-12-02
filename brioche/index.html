@@ -280,7 +280,7 @@ if(window.top === window.self) location.replace('../' + (location.search.include
   </div>
 </div>
 
-<div class="offline" id="offline" hidden>Sei senza internet: quello che vedi potrebbe non essere aggiornato.</div>
+<div class="offline" id="offline" hidden>Sei senza internet: puoi continuare a lavorare, le modifiche partono da sole appena torna la connessione.</div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module">
@@ -796,7 +796,18 @@ async function startFirebase(){
     const db = S.initializeFirestore(app, { localCache: S.persistentLocalCache({ tabManager: S.persistentMultipleTabManager() }) });
     const col = S.collection(db, 'bar_brioche_giorni');
     const nice = e => new Error(e && e.code === 'permission-denied' ? 'permesso negato' : (e && e.message) || 'controlla la connessione');
-    const run = async p => { try{ return await p; }catch(e){ throw nice(e); } };
+    /* Salvataggi anche senza internet: Firestore scrive subito sul dispositivo (si vede subito nell'app) e manda
+       la modifica al server da solo appena torna la connessione. Per le scritture quindi non aspetto il server
+       oltre un attimo (senza rete) o 4 secondi (rete lenta o wifi senza internet); quando poi il server conferma
+       lo dico con un avviso, e se la rifiuta (es. permesso negato) avviso che quella modifica non è stata salvata.
+       Le letture (lettura = true) invece aspettano la risposta. */
+    let inCoda = 0;
+    const run = (p, lettura) => new Promise((res, rej) => {
+      let fatto = false;
+      const t = lettura ? 0 : setTimeout(() => { if(fatto) return; fatto = true; inCoda++; res(); }, navigator.onLine ? 4000 : 250);
+      p.then(v => { clearTimeout(t); if(!fatto){ fatto = true; res(v); return; } if(--inCoda === 0) toast('Connessione tornata: modifiche salvate ✓'); },
+        e => { clearTimeout(t); if(!fatto){ fatto = true; rej(nice(e)); return; } inCoda--; toast('Una modifica fatta senza internet non è stata salvata: ' + nice(e).message); });
+    });
     backend = {
       save: (d, f) => run(S.setDoc(S.doc(col, d), { ...f, aggiornato: S.serverTimestamp(), da: auth.currentUser.email })),
       remove: d => run(S.deleteDoc(S.doc(col, d))),
