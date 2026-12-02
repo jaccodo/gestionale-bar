@@ -436,6 +436,16 @@ textarea{width:100%;min-height:76px;border:1px solid var(--line);border-radius:1
 textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .calc{display:flex;justify-content:space-between;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:.88rem;margin-bottom:14px}
 .calc b{white-space:nowrap}
+.vedi{display:grid;gap:0;margin:0 0 14px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.vedi > div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 12px}
+.vedi > div + div{border-top:1px solid var(--line)}
+.vedi span{color:var(--muted);font-size:.9rem}
+.vedi .dot{margin-right:6px}
+.vedi b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.vedi .tot{background:var(--soft)}
+.vedi .tot b{font-size:1.08rem}
+.vedi-nota{margin:0 0 14px;padding:10px 12px;background:var(--soft);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.45}
+.vedi-nota h4{margin:0 0 4px;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .err{color:var(--bad);font-size:.85rem;margin:-4px 0 10px}
 .actions{display:flex;gap:8px;justify-content:space-between;align-items:center}
 .actions .r{display:flex;gap:8px}
@@ -566,6 +576,14 @@ body.lim .solo-pieno{display:none!important}
     <div class="chips" id="barraScelte" role="group" aria-label="Sezioni della barra"></div>
     <p class="err" id="barraErr" hidden></p>
     <div class="actions" style="margin-top:14px"><button class="btn ghost" id="barraAnnulla" type="button">Annulla</button><button class="btn" id="barraSalva" type="button">Salva</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgVedi">
+  <form class="sheet" method="dialog" novalidate>
+    <h2 id="vTitle"></h2>
+    <div id="vCorpo"></div>
+    <div class="actions"><span></span><div class="r"><button class="btn ghost" id="vChiudi" type="button">Chiudi</button><button class="btn" id="vModifica" type="button">Modifica</button></div></div>
   </form>
 </dialog>
 
@@ -2488,6 +2506,31 @@ $('v-spese').addEventListener('keydown', e => { const r = e.target.closest('tr[d
 
 /* ---------- foglio giorno ---------- */
 let editing = null;
+// Calendario: un giorno già segnato si apre prima in sola lettura; "Modifica" apre la finestra per correggerlo.
+// Un giorno vuoto si apre subito per segnarlo (non c'è niente da vedere).
+let vediGiorno = '';
+function vediDay(d){
+  const g = G[d];
+  if(!hasData(g)) return openDay(d);
+  vediGiorno = d;
+  const riga = (nome, v, cls = '') => `<div class="${cls}"><span>${nome}</span><b>${v == null ? '–' : eur(v)}</b></div>`;
+  const t = LIM ? g.incasso1 : tot(g);
+  const righe = [riga('<span class="dot" style="background:var(--i1)"></span>Incasso1', g.incasso1)];
+  if(!LIM){
+    righe.push(riga('<span class="p2">Incasso2</span>', g.incasso2));
+    if(g.mattina != null){ righe.push(riga('Mattina', g.mattina)); righe.push(riga('Pomeriggio', Math.max(0, tot(g) - g.mattina))); }
+  }
+  if(hasInc(g)) righe.push(riga(LIM ? 'Totale' : 'Totale giornata', t || 0, 'tot'));
+  const nota = (g.note || '').trim();
+  $('vTitle').textContent = fLong.format(parse(d));
+  $('vCorpo').innerHTML = (hasInc(g) ? `<div class="vedi">${righe.join('')}</div>` : '<p class="sub" style="margin:0 0 14px">Nessun incasso segnato.</p>')
+    + (nota ? `<div class="vedi-nota"><h4>Note</h4>${esc(nota)}</div>` : '');
+  $('dlgVedi').showModal();
+}
+$('vChiudi').onclick = () => $('dlgVedi').close();
+$('vModifica').onclick = () => { $('dlgVedi').close(); openDay(vediGiorno); };
+$('dlgVedi').addEventListener('click', e => { if(e.target === $('dlgVedi')) $('dlgVedi').close(); });
+
 function openDay(d){
   editing = d;
   const g = G[d] || {};
@@ -2578,7 +2621,7 @@ $('h1Home')?.addEventListener('click', () => setView('home'));
   c.addEventListener('click', e => {
     if(Date.now() - stopClick < 400) return;
     const day = e.target.closest('.cell[data-d]');
-    if(day && !day.disabled) return openDay(day.dataset.d);
+    if(day && !day.disabled) return vediDay(day.dataset.d);
     const box = e.target.closest('[data-m],[data-y]');
     if(box) zoomIn(box);
   });
@@ -3035,7 +3078,7 @@ async function startFirebase(){
     A.onAuthStateChanged(auth, user => {
       if(unsub){ unsub(); unsub = null; }
       unsubs.forEach(u => u()); unsubs = [];
-      for(const d of ['dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
+      for(const d of ['dlgVedi','dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
       if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; RESP = false; STAFF = null; crCaricate = false; document.body.classList.remove('staff', 'staff1'); rsOpen = false; gate('login'); return; }
       gate('loading', 'Carico gli incassi…');
       // Criticità: dal server solo le recenti (ultimi due mesi), dalla copia sul dispositivo tutte.
@@ -3148,7 +3191,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v50';
+const APP_VER = 'bar-v51';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
