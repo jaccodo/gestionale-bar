@@ -74,6 +74,16 @@ body:has(.v-app:not([hidden])) main{padding-bottom:0}
 .hcard b{font-size:.98rem;font-weight:700;line-height:1.2}
 .hcard span.s{font-size:.76rem;color:var(--muted);line-height:1.3}
 .home-hi{margin:2px 0 14px;font-size:.92rem;color:var(--muted)}
+.home-links{display:flex;justify-content:center;gap:6px 18px;flex-wrap:wrap;margin-top:16px}
+.home-links .home-pers{margin:0}
+.ord-list{display:grid;gap:6px;margin:0 0 4px;padding:0;list-style:none}
+.ord-list li{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px}
+.ord-list li svg{width:20px;height:20px;color:var(--ico);flex:none}
+.ord-list li b{flex:1;min-width:0;font-weight:650}
+.ord-list li .n{width:20px;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
+.ord-list button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:1.05rem;cursor:pointer}
+.ord-list button:disabled{opacity:.3;cursor:default}
+.ord-list li.mosso{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .home-pers{display:block;margin:16px auto 0;background:none;border:0;color:var(--muted);font:inherit;font-size:.86rem;text-decoration:underline;cursor:pointer}
 /* Barra in basso */
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;background:var(--surface);border-top:1px solid var(--line);padding:6px 4px max(6px,env(safe-area-inset-bottom,0px))}
@@ -536,6 +546,16 @@ body.lim .solo-pieno{display:none!important}
   </div>
 </main>
 <nav class="bnav" id="bnav" aria-label="Sezioni"></nav>
+<dialog id="dlgHome">
+  <form class="sheet" method="dialog" novalidate>
+    <h2 style="text-transform:none">Ordine della Home</h2>
+    <p class="sub" style="margin:-8px 0 12px">Sposta le sezioni con le frecce: in alto quelle che usi di più. Vale solo per il tuo account.</p>
+    <ul class="ord-list" id="homeOrd"></ul>
+    <p class="err" id="homeErr" hidden></p>
+    <div class="actions" style="margin-top:14px"><button class="btn danger" id="homeReset" type="button">Ordine iniziale</button><div class="r"><button class="btn ghost" id="homeAnnulla" type="button">Annulla</button><button class="btn" id="homeSalva" type="button">Salva</button></div></div>
+  </form>
+</dialog>
+
 <dialog id="dlgBarra">
   <form class="sheet" method="dialog" novalidate>
     <h2 style="text-transform:none">Barra in basso</h2>
@@ -1460,6 +1480,37 @@ const SEZ = [
   { v: 'vini', nome: 'Carta dei vini', sub: 'vini, costi e prezzi' },
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
 ];
+// Ordine dei riquadri della Home, scelto da ogni socio: bar_impostazioni/barra_<uid>, campo home.
+// Le sezioni nuove (non ancora nell'ordine salvato) vanno in fondo.
+let HOME_ORD = (() => { try{ const h = JSON.parse(lsGet('bar-home') || 'null'); if(Array.isArray(h)) return h; }catch(e){} return []; })();
+const sezOrdinate = () => [...HOME_ORD.map(v => SEZ.find(x => x.v === v)).filter(Boolean), ...SEZ.filter(x => !HOME_ORD.includes(x.v))];
+function aggiornaHome(l){
+  HOME_ORD = Array.isArray(l) ? l.filter(v => SEZ.some(x => x.v === v)) : [];
+  lsSet('bar-home', JSON.stringify(HOME_ORD));
+  if(view === 'home' && sbloccato) render();
+}
+let homeSel = [], homeMosso = '';
+function disegnaOrdine(){
+  $('homeOrd').innerHTML = homeSel.map((v, i) => { const x = SEZ.find(y => y.v === v);
+    return `<li class="${v === homeMosso ? 'mosso' : ''}"${x.a2 ? ' data-solo-pieno' : ''}><span class="n">${i + 1}</span>${svg(v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b>
+      <button type="button" data-su="${v}" aria-label="Sposta su ${esc(x.nome)}"${i === 0 ? ' disabled' : ''}>↑</button><button type="button" data-giu="${v}" aria-label="Sposta giù ${esc(x.nome)}"${i === homeSel.length - 1 ? ' disabled' : ''}>↓</button></li>`; }).join('');
+}
+function apriHome(){ homeSel = sezOrdinate().map(x => x.v); homeMosso = ''; $('homeErr').hidden = true; disegnaOrdine(); $('dlgHome').showModal(); }
+$('homeOrd').addEventListener('click', e => {
+  const b = e.target.closest('[data-su],[data-giu]'); if(!b || b.disabled) return;
+  const v = b.dataset.su || b.dataset.giu, i = homeSel.indexOf(v), j = b.dataset.su ? i - 1 : i + 1;
+  if(j < 0 || j >= homeSel.length) return;
+  [homeSel[i], homeSel[j]] = [homeSel[j], homeSel[i]]; homeMosso = v; disegnaOrdine();
+  $('homeOrd').querySelector(`[data-${b.dataset.su ? 'su' : 'giu'}="${v}"]`)?.focus();
+});
+$('homeReset').onclick = () => { homeSel = SEZ.map(x => x.v); homeMosso = ''; disegnaOrdine(); };
+$('homeAnnulla').onclick = () => $('dlgHome').close();
+$('dlgHome').addEventListener('click', e => { if(e.target === $('dlgHome')) $('dlgHome').close(); });
+$('homeSalva').onclick = async () => {
+  const nuova = [...homeSel];
+  try{ await backend.setHome(nuova); aggiornaHome(nuova); $('dlgHome').close(); toast('Ordine della Home salvato'); }
+  catch(er){ $('homeErr').textContent = 'Non riuscito: ' + (er.message || 'riprova'); $('homeErr').hidden = false; }
+};
 // Sezioni della barra in basso (oltre a Home), scelte da ogni socio: bar_impostazioni/barra_<uid>.
 const BARRA_BASE = ['giorni', 'spese', 'riepilogo', 'fatture'];
 let BARRA = (() => { try{ const b = JSON.parse(lsGet('bar-barra') || 'null'); if(Array.isArray(b)) return b; }catch(e){} return BARRA_BASE; })();
@@ -1479,11 +1530,12 @@ function renderHome(){
   const ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
   const riga = hasInc(g) ? `Oggi: ${eur(LIM ? (g.incasso1 || 0) : tot(g))} di incassi.` : 'Oggi non ci sono ancora incassi segnati.';
   $('v-home').innerHTML = `<p class="home-hi">${saluto}${nome ? ' ' + esc(nome) : ''} · ${esc(fLong.format(parse(oggi)))}. ${riga}</p>
-    <div class="home-grid">${SEZ.map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${x.sub}</span></button>`).join('')}</div>
-    <button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button>`;
+    <div class="home-grid">${sezOrdinate().map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${x.sub}</span></button>`).join('')}</div>
+    <div class="home-links"><button type="button" class="home-pers" id="homeApri">Riordina la Home</button><button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button></div>`;
 }
 $('v-home').addEventListener('click', e => {
   if(e.target.closest('#barraApri')) return apriBarra();
+  if(e.target.closest('#homeApri')) return apriHome();
   const b = e.target.closest('[data-vai]'); if(!b) return;
   if(b.dataset.vai === 'stipendi') rsOpen = false;
   calLevel = 'm'; setView(b.dataset.vai);
@@ -2851,6 +2903,7 @@ function startDemo(){
     setScadenze: async p => { lsSet('bar-prova-scad', JSON.stringify(p)); },
     setIva: async n => lsSet('bar-prova-iva', String(n)),
     setBarra: async l => lsSet('bar-prova-barra', JSON.stringify(l)),
+    setHome: async l => lsSet('bar-prova-home', JSON.stringify(l)),
     setCatFt: async m => { CATF = m; lsSet('bar-prova-catft', JSON.stringify(CATF)); render(); if($('dlgCat').open) drawCat(); },
     setFtCat: async (id, c) => { FT = FT.map(f => f.id === id ? (c ? { ...f, categoria: c } : (({ categoria, ...r }) => r)(f)) : f); storeFt(); },
     delFattura: async id => { FT = FT.filter(f => f.id !== id); storeFt(); },
@@ -2863,6 +2916,7 @@ function startDemo(){
   };
   { const v = Number(lsGet('bar-prova-iva')); if(lsGet('bar-prova-iva') && Number.isFinite(v)) IVA_INC = v; }
   try{ const b = JSON.parse(lsGet('bar-prova-barra') || 'null'); if(b) aggiornaBarra(b); }catch(e){}
+  try{ aggiornaHome(JSON.parse(lsGet('bar-prova-home') || 'null')); }catch(e){}
   $('notice').innerHTML = '<div class="banner">Simulazione: dati finti, solo in questo browser, il database vero non viene toccato. "Esci" dal menu in alto a destra chiude la simulazione.</div>';
   // Criticità finte (?prova&resp apre la simulazione come responsabile)
   const KEY_CR = 'bar-prova-cr';
@@ -2929,7 +2983,8 @@ async function startFirebase(){
       delFattura: id => run(S.deleteDoc(S.doc(ftCol, id))),
       setCatFt: m => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'categorie_fatture'), { mappa: m, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
       setFtCat: (id, c) => run(S.updateDoc(S.doc(ftCol, id), { categoria: c ? c : S.deleteField() })),
-      setBarra: l => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'barra_' + auth.currentUser.uid), { sezioni: l, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
+      setBarra: l => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'barra_' + auth.currentUser.uid), { sezioni: l, aggiornato: new Date().toISOString(), da: auth.currentUser.email }, { merge: true })),
+      setHome: l => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'barra_' + auth.currentUser.uid), { home: l, aggiornato: new Date().toISOString(), da: auth.currentUser.email }, { merge: true })),
       setIva: n => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'iva'), { aliquota: n, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
       setPromemoria: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_fatture'), { ...p, da: auth.currentUser.email })),
       setScadenze: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_scadenze'), p)),
@@ -2964,7 +3019,7 @@ async function startFirebase(){
     A.onAuthStateChanged(auth, user => {
       if(unsub){ unsub(); unsub = null; }
       unsubs.forEach(u => u()); unsubs = [];
-      for(const d of ['dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgScad']) if($(d).open) $(d).close();
+      for(const d of ['dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
       if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; RESP = false; document.body.classList.remove('resp'); rsOpen = false; gate('login'); return; }
       gate('loading', 'Carico gli incassi…');
       // Criticità: dal server solo le recenti (ultimi due mesi), dalla copia sul dispositivo tutte.
@@ -3027,7 +3082,7 @@ async function startFirebase(){
             first = false; gate(null); signedIn({ email: user.email, nome: user.displayName });
           unsubs.push(S.onSnapshot(tipiDoc, s3 => { TIPI = s3.exists() ? s3.data() : {}; renderPresto(); }, () => {}));
           unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'categorie_fatture'), s8 => { CATF = (s8.exists() && s8.data().mappa) || {}; render(); if($('dlgCat').open) drawCat(); }, () => {}));
-          unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'barra_' + user.uid), s11 => { if(s11.exists()) aggiornaBarra(s11.data().sezioni); }, () => {}));
+          unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'barra_' + user.uid), s11 => { if(s11.exists()){ const b = s11.data(); if(b.sezioni) aggiornaBarra(b.sezioni); aggiornaHome(b.home); } }, () => {}));
           unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'iva'), s9 => { const a = s9.exists() ? Number(s9.data().aliquota) : NaN; IVA_INC = Number.isFinite(a) ? a : 10; renderPresto(); }, () => {}));
           unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'promemoria_fatture'), s7 => { promStato = s7.exists() ? s7.data() : null; }, () => {}));
           unsubs.push(S.onSnapshot(S.doc(db, 'bar_impostazioni', 'promemoria_scadenze'), s12 => { const d = s12.exists() ? s12.data() : {}; scadStato = { riba: d.riba || '', affitto: d.affitto || '' }; }, () => {}));
@@ -3060,7 +3115,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v48';
+const APP_VER = 'bar-v49';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
