@@ -237,6 +237,9 @@ dialog::backdrop{background:rgba(5,12,11,.5)}
 .sett th.nm small{display:block;font-weight:500;font-size:.68rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .sett tfoot td,.sett tfoot th{font-size:.72rem;color:var(--muted);border-bottom:0}
 .sett tfoot th.nm{font-size:.72rem;color:var(--muted);font-weight:600}
+.tmp-ok{border:1px solid color-mix(in srgb,var(--sF) 45%,var(--line));background:color-mix(in srgb,var(--sF) 10%,var(--surface));border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.tmp-ok b{font-size:1rem}
+.lbl{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:4px 2px 6px}
 .sett-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin:0 0 12px}
 .sett-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .fld{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:.8rem;font-weight:700;color:var(--muted)}
@@ -439,23 +442,42 @@ const rosso = d => domenica(d) || !!festa(d);
 // PERS: [{ id, nome, attivo, ordine }]
 // STD: orari standard della settimana { idPersona: { '0'..'6' (0 = domenica): { me, mu, pe, pu } oppure { s:'R' } } }
 // MOD: modifiche di un solo giorno { 'AAAA-MM-GG_idPersona': { data, pid, s?, me, mu, pe, pu, n } }
-// ruolo: 'tit' = titolare (vede e cambia tutto), 'dip' = dipendente (vede solo Turni e Modifiche); mioPid = il dipendente che ha fatto l'accesso
+// ruolo: 'tit' = titolare (vede e cambia tutto), 'dip' = dipendente (vede solo i Turni); mioPid = il dipendente che ha fatto l'accesso
 let G = {}, PERS = [], STD = {}, MOD = {}, me = null, backend = null, ruolo = 'tit', mioPid = null;
 let tab = sessionStorage.getItem('orari-tab') || 'turni', lvl = 'm', cur = TODAY().slice(0, 7), cy = +cur.slice(0, 4), selP = null;
 const DEMO = new URLSearchParams(location.search).has('prova');
 const tit = () => ruolo === 'tit';
 
-const rec = (d, pid) => G[d]?.r?.[pid] || null;
+/* Ferie confermate nella sezione Ferie (bar_ferie_richieste): nei giorni senza marcatura valgono come Ferie
+   (marcature, riepilogo, PDF). FER = { 'AAAA-MM-GG_idPersona': true }, FERD = giorni con almeno una ferie. */
+let FERIE_R = [], FER = {}, FERD = new Set(), FSTAFF = null;
+const REC_FERIE = Object.freeze({ s: 'F' });
+const nomeNorm = s => slug(String(s || ''));
+function pidDaFerie(r){
+  const em = String(r.email || '').toLowerCase();
+  return ((em && PERS.find(p => !p.soloTurni && (p.email || '').toLowerCase() === em)) || PERS.find(p => !p.soloTurni && nomeNorm(p.nome) === nomeNorm(r.nome)))?.id || null;
+}
+function ricalcolaFerie(){
+  FER = {}; FERD = new Set();
+  for(const r of FERIE_R){
+    const pid = pidDaFerie(r); if(!pid || !r.dal || !r.al) continue;
+    for(let d = r.dal, n = 0; d <= r.al && n < 400; d = shiftDay(d, 1), n++){ FER[d + '_' + pid] = true; FERD.add(d); }
+  }
+}
+const rec = (d, pid) => G[d]?.r?.[pid] || (FER[d + '_' + pid] ? REC_FERIE : null);
 const oreRec = r => !r || SENZA_ORE.has(r.s) ? 0 : dur(r.me, r.mu) + dur(r.pe, r.pu);
 const statoRec = r => !r ? '' : r.s || (oreRec(r) > 0 ? 'L' : '');
 const persOrd = () => [...PERS].sort((a, b) => (a.ordine ?? 99) - (b.ordine ?? 99) || a.nome.localeCompare(b.nome));
-const attivi = () => persOrd().filter(p => p.attivo !== false);
+// attiviTurni = tutti quelli nei turni (anche i titolari Jacopo e Claudio, soloTurni: true);
+// attivi = solo i dipendenti (marcature, riepilogo, report).
+const attiviTurni = () => persOrd().filter(p => p.attivo !== false);
+const attivi = () => attiviTurni().filter(p => !p.soloTurni);
 const nomeDi = pid => PERS.find(p => p.id === pid)?.nome || pid;
 const giorniDi = pref => Object.keys(G).filter(d => d.startsWith(pref)).sort();
 // Persone da mostrare in un periodo: quelle attive + quelle tolte che hanno dati nel periodo.
 function persPeriodo(pref){
-  const con = new Set(); giorniDi(pref).forEach(d => Object.keys(G[d].r || {}).forEach(id => con.add(id)));
-  const l = persOrd().filter(p => p.attivo !== false || con.has(p.id));
+  const con = new Set(); giorniDi(pref).forEach(d => Object.keys(G[d]?.r || {}).forEach(id => con.add(id)));
+  const l = persOrd().filter(p => !p.soloTurni && (p.attivo !== false || con.has(p.id)));
   con.forEach(id => { if(!PERS.some(p => p.id === id)) l.push({ id, nome: id, attivo: false }); });
   return l;
 }
@@ -463,7 +485,7 @@ function persPeriodo(pref){
 /* Somme di una persona in un periodo (prefisso 'AAAA-MM', 'AAAA' o '' = tutto). */
 function statP(pref, pid){
   const o = { min: 0, gl: 0, fmin: 0, fgl: 0, L: 0, R: 0, F: 0, P: 0, M: 0, pmin: 0 };
-  for(const d of giorniDi(pref)){
+  for(const d of [...new Set([...giorniDi(pref), ...[...FERD].filter(x => x.startsWith(pref))])]){
     const r = rec(d, pid); if(!r) continue;
     const m = oreRec(r), s = statoRec(r);
     if(m > 0){ o.gl++; o.min += m; if(rosso(d)){ o.fmin += m; o.fgl++; } }
@@ -517,16 +539,16 @@ addEventListener('wheel', e => { if(!e.ctrlKey || document.querySelector('dialog
   });
 }
 
-/* ---------- schede (i dipendenti vedono solo Turni e Modifiche) ---------- */
-const SCHEDE = [['turni', 'Turni'], ['cal', 'Marcature'], ['riep', 'Riepilogo'], ['std', 'Orari standard'], ['tmp', 'Orari temporanei'], ['mod', 'Modifiche'], ['pers', 'Dipendenti']];
-const SCHEDE_DIP = ['turni', 'mod'];
-const SENZA_PERIODO = new Set(['std', 'tmp', 'mod', 'pers']);   // schede senza mese/anno in alto
+/* ---------- schede (i dipendenti vedono solo i Turni) ---------- */
+const SCHEDE = [['turni', 'Turni'], ['cal', 'Marcature'], ['riep', 'Riepilogo'], ['std', 'Orari standard'], ['tmp', 'Orari temporanei'], ['pers', 'Dipendenti']];
+const SCHEDE_DIP = ['turni'];
+const SENZA_PERIODO = new Set(['std', 'tmp', 'pers']);   // schede senza mese/anno in alto
 function disegnaSchede(){
   const mie = SCHEDE.filter(([id]) => tit() || SCHEDE_DIP.includes(id));
   if(!mie.some(([id]) => id === tab)) tab = 'turni';
   $('tabs').innerHTML = mie.map(([id, nome]) => `<button class="tab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${nome}</button>`).join('');
   $('tabs').querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { selP = null; tab = b.dataset.tab; sessionStorage.setItem('orari-tab', tab); render(); });
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { selP = null; selStd = null; bozzaStd = null; tab = b.dataset.tab; sessionStorage.setItem('orari-tab', tab); render(); });
 }
 
 function render(){
@@ -539,14 +561,11 @@ function render(){
   p.title = lvl === 'm' ? "Tocca per vedere l'anno" : lvl === 'y' ? 'Tocca per vedere tutti gli anni' : "Tocca per tornare all'anno";
   $('prev').style.visibility = $('next').style.visibility = lvl === 'yy' ? 'hidden' : '';
   const pref = lvl === 'm' ? cur : lvl === 'y' ? String(cy) : '';
-  const viste = { turni: vTurni, cal: vCal, riep: () => vRiep(pref), std: vStd, tmp: vTmp, mod: vMod, pers: vPers };
+  const viste = { turni: vTurni, cal: vCal, riep: () => vRiep(pref), std: vStd, tmp: vTmp, pers: vPers };
   $('view').innerHTML = viste[tab]();
   const V = $('view');
   V.querySelectorAll('[data-tday]').forEach(el => el.onclick = () => apriTurni(el.dataset.tday));
   V.querySelectorAll('[data-solo]').forEach(el => el.onclick = () => { soloIo = el.dataset.solo === '1'; render(); });
-  V.querySelectorAll('[data-mod]').forEach(el => el.onclick = () => { const m = MOD[el.dataset.mod]; apriMod(m.data, m.pid); });
-  V.querySelectorAll('[data-newmod]').forEach(el => el.onclick = () => apriMod(TODAY(), null));
-  V.querySelectorAll('[data-passate]').forEach(el => el.onclick = () => { modPassate = !modPassate; render(); });
   if(tab === 'std') legaStd();
   if(tab === 'tmp') legaTmp();
   V.querySelectorAll('[data-day]').forEach(el => {
@@ -715,14 +734,15 @@ function vPers(){
   const conDati = id => Object.values(G).some(g => g.r && g.r[id]);
   const row = p => `<div class="prow ${p.attivo === false ? 'off' : ''}"><span class="av">${esc(sigla(p.nome))}</span>
     <span class="nm">${esc(p.nome)}${p.attivo === false ? '<small>Tolto: resta nei mesi in cui ha lavorato</small>' : ''}
-      <input class="pmail" type="email" data-mail="${esc(p.id)}" value="${esc(p.email || '')}" placeholder="Email (per il suo accesso, più avanti)" autocomplete="off" aria-label="Email di ${esc(p.nome)}"></span>
+      ${p.soloTurni ? '<small>Solo nei turni e negli orari: non in marcature e riepilogo</small>' : `<input class="pmail" type="email" data-mail="${esc(p.id)}" value="${esc(p.email || '')}" placeholder="Email (per entrare e vedere i turni)" autocomplete="off" aria-label="Email di ${esc(p.nome)}">`}</span>
     <button class="btn ghost sm2" type="button" data-ren="${esc(p.id)}">Rinomina</button>
     ${p.attivo === false ? `<button class="btn ghost sm2" type="button" data-on="${esc(p.id)}">Rimetti</button>` : `<button class="btn danger sm2" type="button" data-del="${esc(p.id)}" data-has="${conDati(p.id) ? 1 : ''}">Togli</button>`}</div>`;
-  const on = persOrd().filter(p => p.attivo !== false), off = persOrd().filter(p => p.attivo === false);
+  const on = attivi(), soci = attiviTurni().filter(p => p.soloTurni), off = persOrd().filter(p => p.attivo === false);
   return `<div class="sec">Dipendenti (${on.length})</div><div class="plist">${on.map(row).join('') || '<div class="empty">Nessun dipendente.</div>'}</div>
+    ${soci.length ? `<div class="sec">Titolari nei turni</div><div class="plist">${soci.map(row).join('')}</div>` : ''}
     <form class="addrow" id="addForm"><input id="addName" placeholder="Nome e cognome" autocomplete="off" aria-label="Nuovo dipendente"><input id="addMail" type="email" placeholder="Email (facoltativa)" autocomplete="off" aria-label="Email del nuovo dipendente"><button class="btn" type="submit">Aggiungi</button></form>
     ${off.length ? `<div class="sec">Tolti</div><div class="plist">${off.map(row).join('')}</div>` : ''}
-    <p class="hint">Per ora entrano nell'app solo i 3 account dei titolari. Le email dei dipendenti servono per la loro sezione con il calendario degli orari, che faremo più avanti.<br>Chi viene tolto non compare più nel foglio del giorno, ma i suoi orari restano nel riepilogo e nei report dei mesi in cui ha lavorato.</p>`;
+    <p class="hint">L'elenco si tiene allineato da solo con la sezione Ferie: chi aggiungete lì compare qui. Le ferie confermate in Ferie contano anche nelle marcature, nel riepilogo e nel PDF del mese.<br>I dipendenti con l'email entrano dal Cactus Cafe con il loro account Google e vedono i Turni di tutti.<br>Chi viene tolto non compare più nel foglio del giorno, ma i suoi orari restano nel riepilogo e nei report dei mesi in cui ha lavorato.</p>`;
 }
 function legaPers(){
   const V = $('view');
@@ -757,6 +777,28 @@ function legaPers(){
       else { if(!confirm(`Eliminare ${p.nome}? Non ha ancora orari segnati.`)) return; await backend.removePers(p.id); }
     }catch(err){ toast('Non riuscito: ' + err.message); }
   });
+}
+
+/* Dipendenti allineati con la sezione Ferie: chi è tra i dipendenti di Ferie (bar_ferie_staff, ruolo dipendente) e qui manca
+   viene aggiunto; a chi c'è già (stessa email o stesso nome) si mette l'email se manca. I titolari di Ferie si ignorano. */
+let allineando = false;
+async function allineaDipendenti(){
+  if(!tit() || DEMO || !FSTAFF || !PERS.length || allineando) return;
+  let ord = Math.max(0, ...PERS.map(p => p.ordine ?? 0));
+  const ops = [], nuovi = [];
+  for(const f of FSTAFF){
+    if(f.ruolo === 'titolare') continue;
+    const email = String(f.email || '').toLowerCase();
+    const c = (email && PERS.find(p => (p.email || '').toLowerCase() === email)) || PERS.find(p => !p.soloTurni && nomeNorm(p.nome) === nomeNorm(f.nome));
+    if(c){ if(!c.email && email) ops.push([c.id, { ...c, email }]); continue; }
+    let id = slug(f.nome || email) || 'persona'; while(PERS.some(p => p.id === id) || ops.some(o => o[0] === id)) id += '-' + Math.random().toString(36).slice(2, 5);
+    ops.push([id, { nome: f.nome || email, ...(email ? { email } : {}), attivo: true, ordine: ++ord }]); nuovi.push(f.nome || email);
+  }
+  if(!ops.length) return;
+  allineando = true;
+  try{ for(const [id, x] of ops) await backend.savePers(id, x); if(nuovi.length) toast('Aggiunti dalla sezione Ferie: ' + nuovi.join(', ')); }
+  catch(e){ console.warn('Dipendenti non allineati con Ferie', e); }
+  finally{ allineando = false; }
 }
 
 /* ---------- foglio del giorno ---------- */
@@ -803,6 +845,7 @@ $('dPers').addEventListener('change', e => {
 function riempi(d){
   aperto = d;
   bozza = JSON.parse(JSON.stringify(G[d]?.r || {}));
+  personeGiorno(d).forEach(p => { if(!bozza[p.id] && FER[d + '_' + p.id]) bozza[p.id] = { s: 'F' }; });
   const fs = festa(d);
   $('dTitle').innerHTML = esc(fLong.format(parse(d))) + (fs ? `<small>${esc(fs)}</small>` : domenica(d) ? '<small>Domenica</small>' : '');
   disegnaGiorno();
@@ -878,8 +921,8 @@ function pulisciT(r, conNota){
   const o = {}; for(const k of ['me', 'mu', 'pe', 'pu', ...(conNota ? ['n'] : [])]) if(r[k]) o[k] = r[k];
   return Object.keys(o).some(k => k !== 'n') ? o : null;
 }
-let soloIo = false, modPassate = false;
-const persTurni = () => attivi().filter(p => !soloIo || p.id === mioPid);
+let soloIo = false;
+const persTurni = () => attiviTurni().filter(p => !soloIo || p.id === mioPid);
 const filtroMio = (tutti, miei) => ruolo === 'dip' ? `<div class="pchips"><button type="button" class="pchip" data-solo="0" aria-pressed="${!soloIo}">${tutti}</button><button type="button" class="pchip" data-solo="1" aria-pressed="${soloIo}">${miei}</button></div>` : '';
 
 /* Griglia di un mese (usata da Turni); cella(d) = contenuto del giorno. */
@@ -926,7 +969,7 @@ function disegnaTurni(){
   if(tMode === 'tmp') return disegnaTmpGiorno();
   const d = tAperto, fs = festa(d);
   $('tTitle').innerHTML = esc(fLong.format(parse(d))) + (fs ? `<small>${esc(fs)}</small>` : domenica(d) ? '<small>Domenica</small>' : '');
-  $('tBody').innerHTML = `<div class="tlist">${attivi().map(p => { const t = turnoDi(d, p.id), o = oreT(t);
+  $('tBody').innerHTML = `<div class="tlist">${attiviTurni().map(p => { const t = turnoDi(d, p.id), o = oreT(t);
     return `<div class="trow ${p.id === mioPid ? 'io' : ''}">${tagT(t)}<span class="tn"><b>${esc(p.nome)}</b><span>${esc(testoT(t))}${o ? ` · ${hm(o)} h` : ''}</span>${t?.mod ? `<small>Orario cambiato${t.n ? ': ' + esc(t.n) : ''}</small>` : ''}</span>
       ${tit() ? `<button class="btn ghost sm2" type="button" data-cambia="${esc(p.id)}">Cambia</button>` : ''}</div>`; }).join('')}</div>
     ${tit() ? '<p class="hint">"Cambia" vale solo per questo giorno e i dipendenti lo vedono. Gli orari di tutte le settimane si cambiano in Orari standard.</p>' : ''}`;
@@ -949,27 +992,27 @@ function pulisciStd(g){ const o = {}; GIORNI.forEach(k => { const c = pulisciT(g
 // Tabella della settimana di tutti (Orari standard, vista "Tutti"): righe = dipendenti, colonne = Lun…Dom.
 const oraCorta = t => String(t || '').replace(/^0(\d)/, '$1');
 const fasciaC = (e, u) => `${oraCorta(e) || '?'}<br>${oraCorta(u) || '?'}`;
-function tabellaSett(){
-  const pp = attivi();
+function tabellaSett(fonte = 'std'){
+  const pp = attiviTurni(), W = pid => settDi(fonte, pid) || {};
   const cella = r => !r || !tipoT(r) ? '<span class="lib">–</span>' : assente(r) ? `<span class="lib">${r.s === 'R' ? 'Libero' : TIPI[r.s].nome}</span>`
     : [(r.me || r.mu) && `<span class="f fm">${fasciaC(r.me, r.mu)}</span>`, (r.pe || r.pu) && `<span class="f fp">${fasciaC(r.pe, r.pu)}</span>`].filter(Boolean).join('');
-  const conta = (k, f) => pp.filter(p => { const r = STD[p.id]?.[k]; return r && !assente(r) && (r[f + 'e'] || r[f + 'u']); }).length;
+  const conta = (k, f) => pp.filter(p => { const r = W(p.id)[k]; return r && !assente(r) && (r[f + 'e'] || r[f + 'u']); }).length;
   return `<div class="sett-leg"><span><i style="background:color-mix(in srgb,var(--tM) 45%,transparent)"></i>Mattina</span><span><i style="background:color-mix(in srgb,var(--tP) 45%,transparent)"></i>Pomeriggio</span><span>Tocca un nome per cambiare i suoi orari</span></div>
     <div class="sett-wrap"><table class="sett"><thead><tr><th class="nm"></th>${GIORNI.map(k => `<th class="${k === 0 ? 'dom' : ''}">${NOMI_G[k].slice(0, 3)}</th>`).join('')}</tr></thead>
-    <tbody>${pp.map(p => { const g = STD[p.id] || {};
+    <tbody>${pp.map(p => { const g = W(p.id);
       return `<tr data-sp="${esc(p.id)}"><th class="nm">${esc(p.nome.split(' ')[0])}<small>${hm(GIORNI.reduce((a, k) => a + oreT(g[k]), 0))} h</small></th>${GIORNI.map(k => `<td>${cella(g[k])}</td>`).join('')}</tr>`; }).join('')}</tbody>
     <tfoot><tr><th class="nm">In mattina</th>${GIORNI.map(k => `<td>${conta(k, 'm')}</td>`).join('')}</tr><tr><th class="nm">In pom.</th>${GIORNI.map(k => `<td>${conta(k, 'p')}</td>`).join('')}</tr></tfoot></table></div>`;
 }
 function editoreSett(fonte){
-  const pp = attivi(), std = fonte === 'std';
+  const pp = attiviTurni(), std = fonte === 'std';
   if(!pp.length) return '<div class="empty">Nessun dipendente: aggiungili nella scheda Dipendenti.</div>';
-  // Orari standard: si parte dalla tabella di tutti ("Tutti"); le coperture partono dal primo dipendente.
-  const tutti = `<button type="button" class="pchip" data-sp="" aria-pressed="${std && !selStd}">Tutti</button>`;
-  if(std && !selStd) return `<div class="pchips">${tutti}${pp.map(p => `<button type="button" class="pchip" data-sp="${esc(p.id)}" aria-pressed="false">${esc(p.nome.split(' ')[0])}${STD[p.id] ? '' : ' ·'}</button>`).join('')}</div>` + tabellaSett();
+  // Si parte dalla tabella di tutti ("Tutti"); tocco su un nome = i suoi orari da cambiare.
+  const tutti = `<button type="button" class="pchip" data-sp="" aria-pressed="${!selStd}">Tutti</button>`;
+  if(!selStd) return `<div class="pchips">${tutti}${pp.map(p => `<button type="button" class="pchip" data-sp="${esc(p.id)}" aria-pressed="false">${esc(p.nome.split(' ')[0])}${!std || STD[p.id] ? '' : ' ·'}</button>`).join('')}</div>` + tabellaSett(fonte);
   if(!pp.some(p => p.id === selStd)) selStd = pp[0].id;
   if(!bozzaStd || bozzaStd.pid !== selStd || bozzaStd.fonte !== fonte) bozzaStd = { fonte, pid: selStd, g: JSON.parse(JSON.stringify(settDi(fonte, selStd) || {})) };
   const tot = GIORNI.reduce((a, k) => a + oreT(bozzaStd.g[k]), 0), nome = nomeDi(selStd);
-  return `<div class="pchips">${std ? tutti : ''}${pp.map(p => `<button type="button" class="pchip" data-sp="${esc(p.id)}" aria-pressed="${p.id === selStd}">${esc(p.nome.split(' ')[0])}${!std || STD[p.id] ? '' : ' ·'}</button>`).join('')}</div>
+  return `<div class="pchips">${tutti}${pp.map(p => `<button type="button" class="pchip" data-sp="${esc(p.id)}" aria-pressed="${p.id === selStd}">${esc(p.nome.split(' ')[0])}${!std || STD[p.id] ? '' : ' ·'}</button>`).join('')}</div>
     <div class="sec"><span>${esc(nome)}</span><span class="num" style="font-size:.95rem;color:var(--muted)">${hm(tot)} h a settimana</span></div>
     <div id="stdBox">${GIORNI.map(k => { const r = bozzaStd.g[k] || {}, o = oreT(r);
       return `<div class="pers" data-g="${k}"><div class="ph"><span class="${k === 0 ? 'domt' : ''}">${NOMI_G[k]}</span><span class="o">${o ? hm(o) + ' h' : assente(r) ? TIPI[r.s].nome : ''}</span></div>
@@ -978,7 +1021,7 @@ function editoreSett(fonte){
       <button class="btn" type="button" id="stdSalva">Salva orari di ${esc(nome.split(' ')[0])}</button></div>`;
 }
 function vStd(){
-  return editoreSett('std') + '<p class="hint">Gli orari standard si ripetono ogni settimana e tutti li vedono nella scheda Turni. Per un giorno diverso dal solito usa Modifiche (o "Cambia" dal giorno in Turni); per un periodo (es. ferie di qualcuno) usa Orari temporanei.</p>';
+  return editoreSett('std') + '<p class="hint">Gli orari standard si ripetono ogni settimana e tutti li vedono nella scheda Turni. Per un giorno diverso dal solito tocca il giorno in Turni e poi "Cambia"; per un periodo (es. ferie di qualcuno) usa Orari temporanei.</p>';
 }
 function legaStd(){
   const V = $('view');
@@ -1011,97 +1054,114 @@ function legaStd(){
   };
 }
 
-/* ---------- Orari temporanei (solo titolari) ----------
-   Coperture = orari predefiniti per quando qualcuno manca, es. "Ferie Adele": una settimana tipo per ogni dipendente.
-   Per ogni dipendente c'è sempre "Ferie <nome>": finché non la salvate vale come gli orari standard, con lui/lei in ferie.
-   COP: { id: { nome, assente, g: { idPersona: settimana } } }
-   Prepara un periodo: scegli la copertura e le date → bozza dei turni (TMP, resta su questo dispositivo) → tocchi i giorni da cambiare
-   → "Aggiorna i turni" scrive le differenze dagli orari standard come Modifiche, che tutti vedono nella scheda Turni. */
-let COP = {}, tmpVista = 'periodo', selCop = null;
-const KEY_TMP = DEMO ? 'orari-tmp-prova' : 'orari-tmp';
-let TMP = (() => { try{ return JSON.parse(lsGet(KEY_TMP) || 'null'); }catch(e){ return null; } })();
-const salvaTmp = () => { if(TMP) lsSet(KEY_TMP, JSON.stringify(TMP)); else try{ localStorage.removeItem(KEY_TMP); }catch(e){} };
-function coperture(){
-  const l = attivi().map(p => { const id = 'ferie-' + p.id; return { id, nome: COP[id]?.nome || 'Ferie ' + p.nome.split(' ')[0], assente: p.id, salvata: !!COP[id] }; });
-  Object.entries(COP).filter(([id]) => !id.startsWith('ferie-')).forEach(([id, c]) => l.push({ id, nome: c.nome, assente: c.assente || null, salvata: true }));
-  return l;
-}
-const copInfo = id => coperture().find(c => c.id === id) || { id, nome: COP[id]?.nome || id, assente: COP[id]?.assente || null };
-// Settimana di ognuno in una copertura: quella salvata, oppure gli orari standard (chi è assente in ferie tutta la settimana).
+/* ---------- Orari temporanei (solo titolari): tre sottosezioni ----------
+   - Modifica orari: scegli il periodo → calendario con i turni attuali → tocchi i giorni da cambiare → "Inserisci".
+   - Copertura ferie di: tocchi chi va in ferie e scegli il periodo → calendario con i suoi "Default turni ferie" → cambi → "Conferma".
+   - Default turni ferie: per ogni persona, la settimana di tutti quando lei/lui è in ferie (bar_orari_coperture/ferie-<pid>).
+   Inserisci/Conferma scrive nei Turni le differenze dagli orari standard (bar_orari_modifiche, le vedono tutti), poi chiede
+   il PDF per mail (bar_orari_invii: lo prepara e lo manda Orari.gs) e propone il messaggio per WhatsApp. */
+let COP = {}, selFerie = null, ultimoInvio = null;
+let tmpVista = (() => { const v = lsGet('orari-tmpv'); return ['mod', 'cop', 'def'].includes(v) ? v : 'mod'; })();
+const KEY_TMP = DEMO ? 'orari-tmp2-prova' : 'orari-tmp2';
+// Bozze (restano su questo dispositivo finché non le inserisci): TMPS.mod e TMPS.cop. TMP = quella della sottosezione aperta.
+let TMPS = (() => { try{ return JSON.parse(lsGet(KEY_TMP) || 'null') || {}; }catch(e){ return {}; } })(), TMP = null;
+const salvaTmp = () => { if(tmpVista !== 'def'){ if(TMP) TMPS[tmpVista] = TMP; else delete TMPS[tmpVista]; } lsSet(KEY_TMP, JSON.stringify(TMPS)); };
+const copId = pid => 'ferie-' + pid;
+const copInfo = id => ({ id, nome: COP[id]?.nome || 'Ferie ' + nomeDi(id.replace(/^ferie-/, '')).split(' ')[0], assente: COP[id]?.assente || (id.startsWith('ferie-') ? id.slice(6) : null) });
+// Settimana di ognuno quando manca qualcuno: quella salvata nei default, altrimenti gli orari standard (chi è assente in ferie).
 function copG(id){
-  if(COP[id]?.g) return COP[id].g;
   const ass = copInfo(id).assente, g = {};
-  attivi().forEach(p => g[p.id] = p.id === ass ? Object.fromEntries(GIORNI.map(k => [k, { s: 'F' }])) : JSON.parse(JSON.stringify(STD[p.id] || {})));
-  return g;
+  attiviTurni().forEach(p => g[p.id] = p.id === ass ? Object.fromEntries(GIORNI.map(k => [k, { s: 'F' }])) : JSON.parse(JSON.stringify(STD[p.id] || {})));
+  return { ...g, ...(COP[id]?.g || {}) };
 }
 const giorniTra = (dal, al) => { const l = []; for(let d = dal; d <= al && l.length < 400; d = shiftDay(d, 1)) l.push(d); return l; };
 const diverso = (d, pid) => JSON.stringify(pulisciT(TMP.g[d]?.[pid] || {})) !== JSON.stringify(pulisciT(STD[pid]?.[parse(d).getDay()] || {}));
+const chipsFerie = () => `<div class="lbl">In ferie</div><div class="pchips">${attiviTurni().map(p => `<button type="button" class="pchip" data-fp="${esc(p.id)}" aria-pressed="${p.id === selFerie}">${esc(p.nome.split(' ')[0])}</button>`).join('')}</div>`;
+const dataL = d => fLong.format(parse(d));
+function testoWa(u){
+  let t = `*Turni – ${u.titolo}*\ndal ${dataL(u.dal)} al ${dataL(u.al)}\n\n` + (u.righe.length ? u.righe.join('\n') + '\n\nGli altri: orari soliti.' : 'Nessun cambio: valgono gli orari soliti.');
+  if(t.length > 3000) t = t.slice(0, 2950) + '\n… (il resto nel PDF)';
+  return t;
+}
 
 function vTmp(){
-  const cc = coperture();
-  if(!cc.some(c => c.id === selCop)) selCop = cc[0]?.id;
-  const opz = sel => cc.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? 'selected' : ''}>${esc(c.nome)}${c.salvata ? '' : ' (come gli standard)'}</option>`).join('');
-  let h = `<div class="pchips"><button type="button" class="pchip" data-tv="periodo" aria-pressed="${tmpVista === 'periodo'}">Prepara un periodo</button><button type="button" class="pchip" data-tv="cop" aria-pressed="${tmpVista === 'cop'}">Orari di copertura</button></div>`;
-  if(!cc.length) return h + '<div class="empty">Nessun dipendente: aggiungili nella scheda Dipendenti.</div>';
-  if(tmpVista === 'cop'){
-    return h + `<div class="stdbar"><select id="copSel" aria-label="Copertura">${opz(selCop)}</select><button class="btn ghost" type="button" id="copNuova">+ Nuova</button></div>`
-      + editoreSett('cop:' + selCop)
-      + '<p class="hint">Qui decidete gli orari predefiniti di ogni copertura: per ogni dipendente la settimana da fare quando manca qualcuno. Si usano in "Prepara un periodo". Una copertura non ancora salvata parte dagli orari standard, con chi è assente in ferie.</p>';
+  const pp = attiviTurni();
+  let h = `<div class="pchips">${[['mod', 'Modifica orari'], ['cop', 'Copertura ferie di…'], ['def', 'Default turni ferie']].map(([v, l]) => `<button type="button" class="pchip" data-tv="${v}" aria-pressed="${tmpVista === v}">${l}</button>`).join('')}</div>`;
+  if(!pp.length) return h + '<div class="empty">Nessun dipendente: aggiungili nella scheda Dipendenti.</div>';
+  if(!pp.some(p => p.id === selFerie)) selFerie = null;
+
+  if(tmpVista === 'def'){
+    h += chipsFerie();
+    if(!selFerie) return h + '<p class="hint">Tocca il nome di chi va in ferie: vedi e decidi gli orari di tutti gli altri per quando manca lui o lei. Si usano in "Copertura ferie di…", dove puoi ancora cambiarli prima di confermare.</p>';
+    const nome = nomeDi(selFerie).split(' ')[0];
+    return h + `<div class="sec"><span>Turni di tutti quando ${esc(nome)} è in ferie</span>${COP[copId(selFerie)] ? '' : '<span style="font-size:.8rem;color:var(--muted)">ancora come gli standard</span>'}</div>`
+      + editoreSett('cop:' + copId(selFerie))
+      + `<p class="hint">Finché non li salvi, valgono gli orari standard con ${esc(nome)} in ferie.</p>`;
   }
-  const oggi = TODAY(), copSel = TMP?.cop || selCop;
-  h += `<div class="card" style="margin-bottom:14px"><label class="fld">Copertura<select id="tmpCop">${opz(copSel)}</select></label>
-    <div style="display:flex;gap:8px"><label class="fld" style="flex:1">Dal<input type="date" id="tmpDal" value="${TMP?.dal || oggi}"></label><label class="fld" style="flex:1">Al<input type="date" id="tmpAl" value="${TMP?.al || shiftDay(oggi, 6)}"></label></div>
-    <button class="btn" type="button" id="tmpPrepara" style="width:100%">${TMP ? 'Prepara di nuovo' : 'Prepara i turni'}</button></div>`;
-  if(!TMP) return h + '<p class="hint">Scegli la copertura (es. Ferie Adele) e il periodo: il calendario si riempie con i suoi orari. Tocca un giorno per cambiarlo; alla fine premi "Aggiorna i turni" e i turni di tutti si aggiornano.</p>';
-  const gg = giorniTra(TMP.dal, TMP.al), cambi = gg.reduce((a, d) => a + attivi().filter(p => diverso(d, p.id)).length, 0);
-  const cella = d => `<span class="bs">${attivi().map(p => { const r = TMP.g[d]?.[p.id], k = tipoT(r);
+
+  TMP = TMPS[tmpVista] || null;
+  if(tmpVista === 'cop' && TMP?.pid && !selFerie) selFerie = TMP.pid;
+  if(ultimoInvio){ const u = ultimoInvio;
+    h += `<div class="tmp-ok"><b>Turni aggiornati</b> · ${esc(u.titolo)}, dal ${esc(dataL(u.dal))} al ${esc(dataL(u.al))}.
+      <p class="hint" style="margin:4px 0 10px">${u.mail ? 'Il PDF con i turni arriva per mail tra qualche minuto.' : 'Il PDF per mail non è partito: riprova più tardi.'} Per avvisare tutti puoi mandarli anche su WhatsApp: si apre WhatsApp con il messaggio pronto e scegli tu il gruppo o la persona.</p>
+      <div class="stdbar"><button class="btn ghost" type="button" data-vaiturni>Vedi i Turni</button><button class="btn" type="button" data-wa>Manda su WhatsApp</button></div></div>`; }
+  const oggi = TODAY();
+  if(tmpVista === 'cop') h += chipsFerie();
+  h += `<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:8px"><label class="fld" style="flex:1">Dal<input type="date" id="tmpDal" value="${TMP?.dal || oggi}"></label><label class="fld" style="flex:1">Al<input type="date" id="tmpAl" value="${TMP?.al || shiftDay(oggi, 6)}"></label></div>
+    <button class="btn" type="button" id="tmpPrepara" style="width:100%">${TMP ? 'Prepara di nuovo' : tmpVista === 'cop' ? 'Prepara la copertura' : 'Prepara il periodo'}</button></div>`;
+  if(!TMP) return h + (tmpVista === 'cop'
+    ? '<p class="hint">Tocca chi va in ferie e scegli il periodo: il calendario si riempie con i suoi Default turni ferie. Tocca un giorno per cambiarlo; alla fine premi "Conferma": i turni di quei giorni vengono sostituiti e arriva il PDF per mail.</p>'
+    : '<p class="hint">Scegli il periodo: il calendario si riempie con i turni attuali. Tocca un giorno per cambiare gli orari di ognuno; alla fine premi "Inserisci": i turni di quei giorni vengono sostituiti e arriva il PDF per mail.</p>');
+  const gg = giorniTra(TMP.dal, TMP.al), cambi = gg.reduce((a, d) => a + pp.filter(p => diverso(d, p.id)).length, 0);
+  const cella = d => `<span class="bs">${pp.map(p => { const r = TMP.g[d]?.[p.id], k = tipoT(r);
     if(!k || k === 'R') return '';
     return `<i class="b ${diverso(d, p.id) ? 'mod' : ''}" style="background:${TIPI[k].col}" title="${esc(p.nome)}: ${esc(testoT(r))}">${esc(sigla(p.nome))}</i>`; }).join('')}</span>`;
-  h += `<div class="banner" style="background:var(--soft);color:var(--fg)"><b>Bozza: ${esc(TMP.nome)}</b>, dal ${esc(fLong.format(parse(TMP.dal)))} al ${esc(fLong.format(parse(TMP.al)))}. Non è ancora nei Turni: tocca i giorni da cambiare, poi "Aggiorna i turni".</div>`;
+  h += `<div class="banner" style="background:var(--soft);color:var(--fg)"><b>Bozza: ${esc(TMP.nome)}</b>, dal ${esc(dataL(TMP.dal))} al ${esc(dataL(TMP.al))}. Non è ancora nei Turni: tocca i giorni da cambiare, poi "${TMP.tipo === 'cop' ? 'Conferma' : 'Inserisci'}".</div>`;
   for(let m = TMP.dal.slice(0, 7); m <= TMP.al.slice(0, 7); m = shiftMonth(m, 1))
     h += `<div class="sec">${esc(cap(fMonth.format(parse(m + '-01'))))}</div>` + griglia(m, cella, 'data-xday', d => d < TMP.dal || d > TMP.al);
   h += `<div class="legend"><span><i class="dot" style="outline:2px dashed var(--fg);outline-offset:-1px"></i>Diverso dagli orari standard</span></div>
     <div class="stdbar" style="position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button class="btn ghost" type="button" id="tmpAnnulla">Annulla bozza</button>
-    <button class="btn" type="button" id="tmpAggiorna">Aggiorna i turni (${gg.length} ${gg.length === 1 ? 'giorno' : 'giorni'}, ${cambi} ${cambi === 1 ? 'cambio' : 'cambi'})</button></div>`;
+    <button class="btn" type="button" id="tmpAggiorna">${TMP.tipo === 'cop' ? 'Conferma' : 'Inserisci'} (${gg.length} ${gg.length === 1 ? 'giorno' : 'giorni'}, ${cambi} ${cambi === 1 ? 'cambio' : 'cambi'})</button></div>`;
   return h;
 }
 function legaTmp(){
   const V = $('view');
-  V.querySelectorAll('[data-tv]').forEach(b => b.onclick = () => { tmpVista = b.dataset.tv; bozzaStd = null; render(); });
-  if(tmpVista === 'cop'){
-    $('copSel').onchange = e => { if(stdCambiato() && !confirm('Gli orari non salvati si perdono. Continuare?')) { e.target.value = selCop; return; } selCop = e.target.value; bozzaStd = null; render(); };
-    $('copNuova').onclick = async () => {
-      const nome = (prompt('Nome della nuova copertura (es. Ferie Adele e Alice)') || '').trim(); if(!nome) return;
-      const id = 'c-' + (slug(nome) || 'copertura') + '-' + Math.random().toString(36).slice(2, 5), g = {};
-      attivi().forEach(p => g[p.id] = JSON.parse(JSON.stringify(STD[p.id] || {})));
-      try{ await backend.saveCop(id, { nome, assente: null, g }); selCop = id; bozzaStd = null; toast('Creata: ora metti gli orari di ognuno'); render(); }
-      catch(err){ toast('Non salvato: ' + err.message); }
-    };
-    return legaStd();
-  }
+  const lascia = () => !(tmpVista === 'def' && selStd && stdCambiato()) || confirm('Gli orari non salvati si perdono. Continuare?');
+  V.querySelectorAll('[data-tv]').forEach(b => b.onclick = () => { if(b.dataset.tv === tmpVista || !lascia()) return; tmpVista = b.dataset.tv; lsSet('orari-tmpv', tmpVista); selStd = null; bozzaStd = null; ultimoInvio = null; render(); });
+  V.querySelectorAll('[data-fp]').forEach(b => b.onclick = () => { if(b.dataset.fp === selFerie || !lascia()) return; selFerie = b.dataset.fp; selStd = null; bozzaStd = null; render(); });
+  if(tmpVista === 'def') return selFerie ? legaStd() : undefined;
+  V.querySelector('[data-vaiturni]')?.addEventListener('click', () => { cur = ultimoInvio.dal.slice(0, 7); cy = +cur.slice(0, 4); lvl = 'm'; ultimoInvio = null; tab = 'turni'; sessionStorage.setItem('orari-tab', tab); render(); });
+  V.querySelector('[data-wa]')?.addEventListener('click', () => window.open('https://wa.me/?text=' + encodeURIComponent(testoWa(ultimoInvio)), '_blank'));
   $('tmpPrepara').onclick = () => {
-    const cop = $('tmpCop').value, dal = $('tmpDal').value, al = $('tmpAl').value;
+    const dal = $('tmpDal').value, al = $('tmpAl').value;
+    if(tmpVista === 'cop' && !selFerie) return toast('Tocca prima il nome di chi va in ferie');
     if(!dal || !al || al < dal) return toast('Controlla le date: "Al" deve venire dopo "Dal"');
     const gg = giorniTra(dal, al); if(gg.length > 62) return toast('Al massimo due mesi alla volta');
     if(TMP && !confirm('Rifare la bozza? I cambi fatti ai giorni si perdono.')) return;
-    const sett = copG(cop), g = {};
-    gg.forEach(d => { g[d] = {}; attivi().forEach(p => { const c = pulisciT(sett[p.id]?.[parse(d).getDay()] || {}); if(c) g[d][p.id] = c; }); });
-    TMP = { cop, nome: copInfo(cop).nome, dal, al, g }; salvaTmp(); render();
+    const g = {};
+    if(tmpVista === 'cop'){
+      const sett = copG(copId(selFerie));
+      gg.forEach(d => { g[d] = {}; attiviTurni().forEach(p => { const c = pulisciT(sett[p.id]?.[parse(d).getDay()] || {}); if(c) g[d][p.id] = c; }); });
+      TMP = { tipo: 'cop', pid: selFerie, nome: 'Copertura ferie ' + nomeDi(selFerie).split(' ')[0], dal, al, g };
+    } else {
+      gg.forEach(d => { g[d] = {}; attiviTurni().forEach(p => { const t = turnoDi(d, p.id), c = t && pulisciT(t); if(c) g[d][p.id] = c; }); });
+      TMP = { tipo: 'mod', nome: 'Orari modificati', dal, al, g };
+    }
+    ultimoInvio = null; salvaTmp(); render();
   };
-  $('tmpCop').onchange = e => { selCop = e.target.value; };
   V.querySelectorAll('[data-xday]').forEach(el => el.onclick = () => { tMode = 'tmp'; tAperto = el.dataset.xday; disegnaTurni(); $('dlgT').showModal(); });
   $('tmpAnnulla')?.addEventListener('click', () => { if(!confirm('Buttare via la bozza? I Turni non cambiano.')) return; TMP = null; salvaTmp(); render(); });
-  $('tmpAggiorna')?.addEventListener('click', aggiornaTurni);
+  $('tmpAggiorna')?.addEventListener('click', inserisci);
 }
 // Giorno della bozza: per ognuno Lavora / Riposo / Ferie e gli orari.
 function disegnaTmpGiorno(){
   const d = tAperto, fs = festa(d);
   $('tTitle').innerHTML = esc(fLong.format(parse(d))) + `<small style="color:var(--muted)">${fs ? esc(fs) + ' · ' : domenica(d) ? 'Domenica · ' : ''}bozza ${esc(TMP.nome)}</small>`;
-  $('tBody').innerHTML = attivi().map(p => { const r = TMP.g[d]?.[p.id] || {}, o = oreT(r), std = STD[p.id]?.[parse(d).getDay()];
+  $('tBody').innerHTML = attiviTurni().map(p => { const r = TMP.g[d]?.[p.id] || {}, o = oreT(r), std = STD[p.id]?.[parse(d).getDay()];
     return `<div class="pers" data-pid="${esc(p.id)}"><div class="ph"><span>${esc(p.nome)}</span><span class="o">${o ? hm(o) + ' h' : ''}</span></div>
       ${chipsT(r.s, 'data-xs', true)}${assente(r) ? '' : turnoHtml(r, 'Mattina', 'me', 'mu') + turnoHtml(r, 'Pomeriggio', 'pe', 'pu')}
       <p class="hint" style="margin:6px 2px 0">Di solito: ${esc(std ? testoT(std) : 'non previsto')}</p>${incompleto(r) ? '<div class="err">Manca un orario (entrata o uscita)</div>' : ''}</div>`; }).join('')
-    + '<p class="hint">I cambi restano nella bozza (su questo dispositivo) finché non premi "Aggiorna i turni".</p>';
+    + `<p class="hint">I cambi restano nella bozza (su questo dispositivo) finché non premi "${TMP.tipo === 'cop' ? 'Conferma' : 'Inserisci'}".</p>`;
 }
 const tmpRec = el => { const pid = el.closest('[data-pid]').dataset.pid, g = TMP.g[tAperto] ||= {}; return [g, pid, g[pid] = { ...(g[pid] || {}) }]; };
 $('tBody').addEventListener('click', e => {
@@ -1118,48 +1178,39 @@ $('tBody').addEventListener('change', e => {
   if(el.value) r[el.dataset.f] = el.value; else delete r[el.dataset.f];
   salvaTmp(); disegnaTmpGiorno();
 });
-// "Aggiorna i turni": per ogni giorno e persona, se la bozza è diversa dall'orario standard diventa una Modifica, altrimenti la modifica (se c'era) si toglie.
-async function aggiornaTurni(){
-  const gg = giorniTra(TMP.dal, TMP.al), set = [], del = [];
-  for(const d of gg) for(const p of attivi()){
-    const r = TMP.g[d]?.[p.id] || {};
-    if(incompleto(r)) return toast(`Manca un orario di ${p.nome.split(' ')[0]} il ${fLong.format(parse(d))}`);
-    const id = d + '_' + p.id;
-    if(!diverso(d, p.id)){ if(MOD[id]) del.push(id); continue; }
-    const c = pulisciT(r) || { s: 'R' };
-    set.push([id, { data: d, pid: p.id, ...c, n: c.s === 'F' ? 'Ferie' : TMP.nome }]);
+// Inserisci / Conferma: per ogni giorno e persona, se la bozza è diversa dall'orario standard diventa un turno cambiato,
+// altrimenti il cambio (se c'era) si toglie. Poi PDF per mail e messaggio per WhatsApp.
+async function inserisci(){
+  const gg = giorniTra(TMP.dal, TMP.al), set = [], del = [], righe = [];
+  for(const d of gg){
+    const cambi = [];
+    for(const p of attiviTurni()){
+      const r = TMP.g[d]?.[p.id] || {};
+      if(incompleto(r)) return toast(`Manca un orario di ${p.nome.split(' ')[0]} il ${fLong.format(parse(d))}`);
+      const id = d + '_' + p.id;
+      if(!diverso(d, p.id)){ if(MOD[id]) del.push(id); continue; }
+      const c = pulisciT(r) || { s: 'R' }, prima = MOD[id], uguale = prima && JSON.stringify(pulisciT(prima)) === JSON.stringify(c);
+      set.push([id, { data: d, pid: p.id, ...c, n: c.s === 'F' ? 'Ferie' : uguale && prima.n ? prima.n : TMP.nome }]);
+      cambi.push(p.nome.split(' ')[0] + ' ' + (c.s === 'R' ? 'libero' : c.s === 'F' ? 'ferie' : testoT(c)));
+    }
+    if(cambi.length) righe.push(cap(wdShort(d)) + ' ' + Number(d.slice(8)) + ': ' + cambi.join(', '));
   }
-  if(!confirm(`Aggiornare i turni dal ${fLong.format(parse(TMP.dal))} al ${fLong.format(parse(TMP.al))}?\n${set.length} orari diversi dal solito. Le modifiche già segnate in quei giorni vengono sostituite.`)) return;
+  const verbo = TMP.tipo === 'cop' ? 'Confermare' : 'Inserire';
+  if(!confirm(`${verbo} i turni dal ${dataL(TMP.dal)} al ${dataL(TMP.al)}?\n${set.length} orari diversi dal solito. I turni già presenti in quei giorni vengono sostituiti e il PDF arriva per mail.`)) return;
   try{
     await backend.batchMod(set, del);
-    toast(`Turni aggiornati: ${set.length} ${set.length === 1 ? 'cambio' : 'cambi'}`);
-    cur = TMP.dal.slice(0, 7); cy = +cur.slice(0, 4); lvl = 'm';
-    TMP = null; salvaTmp(); tab = 'turni'; sessionStorage.setItem('orari-tab', tab); render();
+    const u = { titolo: TMP.nome, dal: TMP.dal, al: TMP.al, righe, mail: true };
+    try{ await backend.addInvio({ tipo: TMP.tipo, titolo: TMP.nome, dal: TMP.dal, al: TMP.al, ...(TMP.pid ? { pid: TMP.pid } : {}) }); }catch(e){ u.mail = false; }
+    ultimoInvio = u; TMP = null; salvaTmp(); render(); scrollTo({ top: 0 });
+    toast('Turni aggiornati');
   }catch(err){ toast('Non aggiornato: ' + err.message); }
-}
-
-/* ---------- Modifiche: orari diversi dal solito per un giorno (le scrivono i titolari, le vedono tutti) ---------- */
-function vMod(){
-  const oggi = TODAY(), da = modPassate ? shiftDay(oggi, -60) : oggi;
-  const l = Object.entries(MOD).filter(([, m]) => m.data >= da && (!soloIo || m.pid === mioPid))
-    .sort(([, a], [, b]) => a.data.localeCompare(b.data) || nomeDi(a.pid).localeCompare(nomeDi(b.pid)));
-  const gruppi = {}; l.forEach(([id, m]) => (gruppi[m.data] ||= []).push([id, m]));
-  let h = tit() ? '<div class="stdbar"><span></span><button class="btn" type="button" data-newmod>+ Nuova modifica</button></div>' : filtroMio('Tutte', 'Solo le mie');
-  h += Object.entries(gruppi).map(([d, righe]) => `<div class="mgrp"><h4 class="${rosso(d) ? 'dom' : ''}">${esc(fLong.format(parse(d)))}${festa(d) ? ' · ' + esc(festa(d)) : ''}${d < oggi ? ' (passato)' : ''}</h4><div class="tlist">${righe.map(([id, m]) => {
-    const std = STD[m.pid]?.[parse(d).getDay()];
-    return `<div class="trow ${m.pid === mioPid ? 'io' : ''}" ${tit() ? `data-mod="${esc(id)}"` : ''}>${tagT(m)}<span class="tn"><b>${esc(nomeDi(m.pid))}</b><span>${esc(testoT(m))}${oreT(m) ? ` · ${hm(oreT(m))} h` : ''}</span>
-      <small style="color:var(--muted);font-weight:500">Di solito: ${esc(std ? testoT(std) : 'non previsto')}</small>${m.n ? `<small>${esc(m.n)}</small>` : ''}</span></div>`; }).join('')}</div></div>`).join('')
-    || `<div class="empty">${modPassate ? 'Nessuna modifica negli ultimi due mesi.' : 'Nessuna modifica in programma: valgono gli orari standard.'}</div>`;
-  h += `<p class="hint"><button class="back" type="button" data-passate>${modPassate ? 'Nascondi quelle passate' : 'Mostra anche quelle degli ultimi due mesi'}</button></p>`;
-  if(tit()) h += '<p class="hint">Tocca una modifica per cambiarla o toglierla. I dipendenti vedono queste modifiche e il calendario dei turni con i nuovi orari.</p>';
-  return h;
 }
 
 /* Foglio "Modifica orario" di un giorno per una persona. */
 let mBozza = {};
 function apriMod(d, pid){
   $('mData').value = d || TODAY();
-  $('mPers').innerHTML = attivi().map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
+  $('mPers').innerHTML = attiviTurni().map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('');
   if(pid) $('mPers').value = pid;
   caricaMod();
   $('dlgM').showModal();
@@ -1239,13 +1290,14 @@ function startDemo(){
   const turni = [['07:00', '13:00', '', ''], ['', '', '15:00', '21:00'], ['07:30', '12:30', '17:00', '20:30'], ['06:30', '14:00', '', ''], ['', '', '14:00', '20:00']];
   if(dati){ G = dati.G; PERS = dati.P; STD = dati.STD || {}; MOD = dati.MOD || {}; COP = dati.COP || {}; }
   else {
-    PERS = INIZIALI.map((nome, i) => ({ id: slug(nome), nome, attivo: true, ordine: i + 1 }));
+    PERS = [...INIZIALI.map((nome, i) => ({ id: slug(nome), nome, attivo: true, ordine: i + 1 })),
+      { id: 'jacopo-bugli', nome: 'Jacopo Bugli', attivo: true, ordine: 98, soloTurni: true }, { id: 'claudio-manenti', nome: 'Claudio Manenti', attivo: true, ordine: 99, soloTurni: true }];
     G = {};
     let seme = 11; const rnd = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
     const fine = parse(TODAY()), d = new Date(fine.getFullYear(), fine.getMonth() - 2, 1);
     for(; d <= fine; d.setDate(d.getDate() + 1)){
       const r = {};
-      PERS.forEach((p, i) => {
+      PERS.filter(p => !p.soloTurni).forEach((p, i) => {
         const x = rnd();
         if((d.getDay() + i) % 7 === 3){ r[p.id] = { s: 'R' }; return; }
         if(x < .03){ r[p.id] = { s: 'M', n: 'Certificato medico' }; return; }
@@ -1265,6 +1317,7 @@ function startDemo(){
     MOD[d1 + '_' + p1] = { data: d1, pid: p1, me: '07:00', mu: '13:00', n: 'Cambio con Soledad' };
     MOD[d2 + '_' + p1] = { data: d2, pid: p1, pe: '16:00', pu: '22:00', n: 'Serata' };
   }
+  FERIE_R = [{ nome: 'Kelly Sapigna', email: '', dal: shiftDay(TODAY(), 3), al: shiftDay(TODAY(), 6), stato: 'confermata' }]; ricalcolaFerie();
   if(new URLSearchParams(location.search).has('dip')){ ruolo = 'dip'; mioPid = PERS[0].id; }
   const store = () => lsSet(KEY, JSON.stringify({ G, P: PERS, STD, MOD, COP }));
   store();
@@ -1278,6 +1331,7 @@ function startDemo(){
     removeMod: async id => { const c = { ...MOD }; delete c[id]; MOD = c; store(); render(); },
     batchMod: async (set, del) => { const c = { ...MOD }; set.forEach(([id, m]) => c[id] = m); del.forEach(id => delete c[id]); MOD = c; store(); render(); },
     saveCop: async (id, o) => { COP = { ...COP, [id]: o }; store(); render(); },
+    addInvio: async () => {},
     logout: async () => { try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_TMP); }catch(e){} location.href = location.pathname; },
   };
   $('notice').innerHTML = `<div class="banner">Simulazione${ruolo === 'dip' ? ' (vista di un dipendente)' : ''}: orari inventati, solo in questo browser, il database vero non viene toccato. "Esci" dal menu in alto a destra chiude la simulazione.</div>`;
@@ -1287,7 +1341,7 @@ function startDemo(){
 
 /* ---------- Firebase (stesso progetto delle altre app) ----------
    bar_orari_giorni (marcature, solo titolari), bar_orari_persone, bar_orari_standard/settimana, bar_orari_modifiche,
-   bar_orari_staff/{email} (chi dei dipendenti può entrare: lo tiene aggiornato l'app dalla scheda Dipendenti), bar_orari_impostazioni. */
+   bar_orari_invii (richieste del PDF dei turni per mail), bar_orari_staff/{email} (chi dei dipendenti può entrare: lo tiene aggiornato l'app dalla scheda Dipendenti), bar_orari_impostazioni. */
 async function startFirebase(){
   gate('loading');
   const FB_V = '10.12.2';
@@ -1310,7 +1364,7 @@ async function startFirebase(){
     let syncT;
     const syncStaff = () => { clearTimeout(syncT); syncT = setTimeout(async () => {
       try{
-        const vuoi = {}; PERS.filter(p => p.attivo !== false && p.email).forEach(p => vuoi[p.email.toLowerCase()] = { pid: p.id, nome: p.nome });
+        const vuoi = {}; PERS.filter(p => p.attivo !== false && !p.soloTurni && p.email).forEach(p => vuoi[p.email.toLowerCase()] = { pid: p.id, nome: p.nome });
         const ci = Object.fromEntries((await S.getDocs(colS)).docs.map(d => [d.id, d.data()]));
         const b = S.writeBatch(db); let n = 0;
         for(const [e, v] of Object.entries(vuoi)) if(ci[e]?.pid !== v.pid || ci[e]?.nome !== v.nome){ b.set(S.doc(colS, e), v); n++; }
@@ -1336,6 +1390,8 @@ async function startFirebase(){
         for(let i = 0; i < ops.length; i += 400){ const b = S.writeBatch(db); ops.slice(i, i + 400).forEach(op => op(b)); await run(b.commit()); }
       },
       saveCop: (id, o) => run(S.setDoc(S.doc(colC, id), { ...o, aggiornato: S.serverTimestamp() })),
+      // Richiesta del PDF dei turni per mail: la prende Orari.gs (ogni 5 minuti), manda il PDF e cancella la richiesta.
+      addInvio: o => run(S.addDoc(S.collection(db, 'bar_orari_invii'), { ...o, creato: S.serverTimestamp(), da: auth.currentUser.email })),
       logout: () => A.signOut(auth),
     };
     const login = async () => {
@@ -1357,7 +1413,7 @@ async function startFirebase(){
     A.onAuthStateChanged(auth, user => {
       unsubs.forEach(u => u()); unsubs = [];
       for(const d of ['dlg', 'dlgT', 'dlgM']) if($(d).open) $(d).close();
-      if(!user){ me = null; G = {}; PERS = []; STD = {}; MOD = {}; COP = {}; gate('login'); return; }
+      if(!user){ me = null; G = {}; PERS = []; STD = {}; MOD = {}; COP = {}; FERIE_R = []; FSTAFF = null; ricalcolaFerie(); gate('login'); return; }
       gate('loading', 'Carico gli orari…');
       const errore = err => {
         if(err?.code === 'permission-denied') gate('denied', user.email);
@@ -1394,12 +1450,15 @@ async function startFirebase(){
         }catch(err){ if(err?.code === 'permission-denied') return errore(err); }
         const pronti = { p: false, s: false, m: false, g: !tit(), c: !tit() };
         const via = k => { pronti[k] = true; if(me) return render(); if(Object.values(pronti).every(Boolean)){ gate(null); signedIn({ email: user.email, nome: user.displayName }); } };
-        unsubs.push(S.onSnapshot(colP, q => { PERS = q.docs.map(d => ({ id: d.id, ...d.data() })); if(tit()) syncStaff(); via('p'); }, errore));
+        unsubs.push(S.onSnapshot(colP, q => { PERS = q.docs.map(d => ({ id: d.id, ...d.data() })); ricalcolaFerie(); if(tit()){ syncStaff(); allineaDipendenti(); } via('p'); }, errore));
         unsubs.push(S.onSnapshot(docStd, d => { STD = d.data()?.p || {}; via('s'); }, errore));
         unsubs.push(S.onSnapshot(S.query(colM, S.where(S.documentId(), '>=', daG)), () => {}, errore));
         unsubs.push(S.onSnapshot(colM, { source: 'cache' }, q => { MOD = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); if($('dlgT').open) disegnaTurni(); via('m'); }, () => {}));
         if(tit()){
           unsubs.push(S.onSnapshot(colC, q => { COP = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); via('c'); }, errore));
+          // Sezione Ferie: dipendenti (per allineare l'elenco) e ferie confermate (per marcature, riepilogo e PDF).
+          unsubs.push(S.onSnapshot(S.collection(db, 'bar_ferie_staff'), q => { FSTAFF = q.docs.map(d => ({ email: d.id, ...d.data() })); allineaDipendenti(); }, () => {}));
+          unsubs.push(S.onSnapshot(S.query(S.collection(db, 'bar_ferie_richieste'), S.where('stato', '==', 'confermata')), q => { FERIE_R = q.docs.map(d => d.data()); ricalcolaFerie(); if(me) render(); }, () => {}));
           unsubs.push(S.onSnapshot(S.query(col, S.where(S.documentId(), '>=', daG)), () => {}, errore));
           unsubs.push(S.onSnapshot(col, { source: 'cache' }, q => { G = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); via('g'); }, () => {}));
         }
