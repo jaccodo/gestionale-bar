@@ -1501,7 +1501,7 @@ const SEZ = [
   { v: 'riepilogo', nome: 'Riepilogo', sub: 'ricavi, costi, utile, costo al giorno' },
   { v: 'criticita', nome: 'Criticità', sub: 'problemi dei turni, grado da 1 a 5' },
   { v: 'ferie', nome: 'Ferie', sub: 'richieste, conferme, eventi' },
-  { v: 'orari', nome: 'Orari dipendenti', sub: 'turni, entrate e uscite, report' },
+  { v: 'orari', nome: 'Orari dipendenti', sub: 'turni, marcature, report' },
   { v: 'brioche', nome: 'Brioche', sub: 'brioche giornaliere dei pasticceri' },
   { v: 'vini', nome: 'Carta dei vini', sub: 'vini, costi e prezzi' },
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
@@ -3191,7 +3191,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v51';
+const APP_VER = 'bar-v52';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

@@ -498,7 +498,7 @@ addEventListener('wheel', e => { if(!e.ctrlKey || document.querySelector('dialog
 }
 
 /* ---------- schede (i dipendenti vedono solo Turni e Modifiche) ---------- */
-const SCHEDE = [['turni', 'Turni'], ['cal', 'Presenze'], ['riep', 'Riepilogo'], ['std', 'Orari standard'], ['tmp', 'Orari temporanei'], ['mod', 'Modifiche'], ['pers', 'Dipendenti']];
+const SCHEDE = [['turni', 'Turni'], ['cal', 'Marcature'], ['riep', 'Riepilogo'], ['std', 'Orari standard'], ['tmp', 'Orari temporanei'], ['mod', 'Modifiche'], ['pers', 'Dipendenti']];
 const SCHEDE_DIP = ['turni', 'mod'];
 const SENZA_PERIODO = new Set(['std', 'tmp', 'mod', 'pers']);   // schede senza mese/anno in alto
 function disegnaSchede(){
@@ -1165,7 +1165,7 @@ $('mDel').onclick = async () => {
 };
 $('dlgM').addEventListener('click', e => { if(e.target === $('dlgM')) $('dlgM').close(); });
 
-/* Presenze: "Copia dai turni" mette nel foglio del giorno gli orari previsti (standard + modifiche). */
+/* Marcature: "Copia dai turni" mette nel foglio del giorno gli orari previsti (standard + modifiche). */
 $('cpTurni').onclick = () => {
   let n = 0;
   for(const p of personeGiorno(aperto)){ const t = turnoDi(aperto, p.id), c = t && pulisciT(t); if(!c) continue; bozza[p.id] = { ...c, ...(bozza[p.id]?.n ? { n: bozza[p.id].n } : {}) }; n++; }
@@ -1249,7 +1249,7 @@ function startDemo(){
 }
 
 /* ---------- Firebase (stesso progetto delle altre app) ----------
-   bar_orari_giorni (presenze, solo titolari), bar_orari_persone, bar_orari_standard/settimana, bar_orari_modifiche,
+   bar_orari_giorni (marcature, solo titolari), bar_orari_persone, bar_orari_standard/settimana, bar_orari_modifiche,
    bar_orari_staff/{email} (chi dei dipendenti può entrare: lo tiene aggiornato l'app dalla scheda Dipendenti), bar_orari_impostazioni. */
 async function startFirebase(){
   gate('loading');
