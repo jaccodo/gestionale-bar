@@ -312,18 +312,21 @@ const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
 /* ---------- voci e pasticceri ----------
    Ogni giorno si segna il numero di pezzi per voce. Edicolè ha due voci: quante in bolla e quante in totale (il totale di Edicolè è "Totali"; se manca, vale la bolla).
    Congelato usa il campo 'du' (prima si chiamava Dulca).
-   Per aggiungere un pasticcere o una voce basta aggiungerli qui (l'id è il nome del campo nel database). */
+   Per aggiungere un pasticcere o una voce basta aggiungerli qui (l'id è il nome del campo nel database).
+   Il pallino (p2) segna i Totali di Edicolè: nella vista ridotta del gestionale (parola "password") non si vedono,
+   ed Edicolè conta solo la bolla. */
+const LIM = (() => { try{ return window.parent !== window && parent.document.body.classList.contains('lim'); }catch(e){ return false; } })();
 const VOCI = [
-  { id:'dt', nome:'Dolci Tentazioni', corto:'D. Tent.', mini:'D.T.', col:'var(--v1)', p:'dt', p2:true },
+  { id:'dt', nome:'Dolci Tentazioni', corto:'D. Tent.', mini:'D.T.', col:'var(--v1)', p:'dt' },
   { id:'cb', nome:'Bolla',  corto:'Edicolè bolla', mini:'Bolla',  col:'var(--v3)', p:'cole' },
-  { id:'ct', nome:'Totali', corto:'Edicolè totali', mini:'Totali', col:'var(--v2)', p:'cole' },
+  { id:'ct', nome:'Totali', corto:'Edicolè totali', mini:'Totali', col:'var(--v2)', p:'cole', p2:true },
   { id:'du', nome:'Congelato', corto:'Congelato', mini:'Cong.', col:'var(--v4)', p:'du' },
   { id:'ri', nome:'Ricotte', corto:'Ricotte', mini:'Ric.', col:'var(--v5)', p:'ri' },
   { id:'mi', nome:'Mignon',  corto:'Mignon', mini:'Mign.',  col:'var(--v6)', p:'mi' },
-];
+].filter(v => !(LIM && v.p2));
 const PAST = [
-  { id:'dt', nome:'Dolci Tentazioni', mini:'D.T.', col:'var(--v1)', voci:['dt'], p2:true },
-  { id:'cole', nome:'Edicolè', mini:'Edic.', col:'var(--v2)', voci:['cb','ct'] },
+  { id:'dt', nome:'Dolci Tentazioni', mini:'D.T.', col:'var(--v1)', voci:['dt'] },
+  { id:'cole', nome:'Edicolè', mini:'Edic.', col:'var(--v2)', voci: LIM ? ['cb'] : ['cb','ct'] },
   { id:'du', nome:'Congelato', mini:'Cong.', col:'var(--v4)', voci:['du'] },
   { id:'ri', nome:'Ricotte', mini:'Ric.', col:'var(--v5)', voci:['ri'] },
   { id:'mi', nome:'Mignon', mini:'Mign.', col:'var(--v6)', voci:['mi'] },
@@ -354,7 +357,7 @@ const DEMO = new URLSearchParams(location.search).has('prova');
 const val = (r, v) => Number(r?.[v]) || 0;
 const pieno = (r, k) => r && r[k] != null && r[k] !== '';
 // Pezzi di un pasticcere in un giorno. Edicolè: i "Totali" (se mancano, la bolla).
-const pastR = (r, p) => p.id === 'cole' ? (pieno(r, 'ct') ? val(r, 'ct') : val(r, 'cb')) : val(r, p.voci[0]);
+const pastR = (r, p) => p.id === 'cole' ? (!LIM && pieno(r, 'ct') ? val(r, 'ct') : val(r, 'cb')) : val(r, p.voci[0]);
 const totR = r => PAST.reduce((s, p) => s + pastR(r, p), 0);
 const pastObj = r => Object.fromEntries(PAST.map(p => [p.id, pastR(r, p)]));
 const segnato = r => r && (VOCI.some(v => r[v.id] != null && r[v.id] !== '') );
@@ -474,15 +477,15 @@ function render(){
 }
 
 const lbl = (l, s) => `<span class="lg">${esc(l)}</span><span class="sm">${esc(s)}</span>`;
-// Etichetta col pallino per le voci segnate p2 (Dolci Tentazioni).
+// Etichetta col pallino per le voci segnate p2 (Totali di Edicolè).
 const P2 = (x, html) => x.p2 ? `<span class="p2">${html}</span>` : html;
 /* Intestazione della tabella: Edicolè raggruppa bolla e totali. */
 function testa(prima){
   const cols = `<colgroup><col class="c-day">${VOCI.map(() => '<col>').join('')}<col></colgroup>`;
   const r1 = `<tr><th rowspan="2">${prima}</th>${VOCI.map(v => v.p === 'cole'
-    ? (v.id === 'cb' ? `<th colspan="2" class="grp"><span class="dot" style="background:var(--v2)"></span>Edicolè</th>` : '')
+    ? (v.id === 'cb' ? `<th colspan="${VOCI.filter(x => x.p === 'cole').length}" class="grp"><span class="dot" style="background:var(--v2)"></span>Edicolè</th>` : '')
     : `<th rowspan="2"><span class="dot" style="background:${v.col}"></span>${P2(v, lbl(v.corto, v.mini))}</th>`).join('')}<th rowspan="2">${lbl('Totale', 'Tot.')}</th></tr>`;
-  const r2 = `<tr>${VOCI.filter(v => v.p === 'cole').map(v => `<th>${v.id === 'cb' ? 'Bolla' : 'Totali'}</th>`).join('')}</tr>`;
+  const r2 = `<tr>${VOCI.filter(v => v.p === 'cole').map(v => `<th>${v.id === 'cb' ? 'Bolla' : P2(v, 'Totali')}</th>`).join('')}</tr>`;
   return `${cols}<thead>${r1}${r2}</thead>`;
 }
 const cella = n => n ? `<td>${n0(n)}</td>` : '<td class="vuoto">–</td>';
@@ -527,7 +530,7 @@ function riquadri(s){
   const card = p => {
     const t = s.p[p.id];
     let sub = `<b>${s.gp[p.id] ? n1(mediaP(s, p.id)) : '–'}</b> al giorno (su ${s.gp[p.id]} consegne) · ${pct(t, s.tot)} del totale`;
-    if(p.id === 'cole') sub += `<br>In bolla <b>${n0(s.v.cb)}</b> · fuori bolla <b>${n0(Math.max(0, t - s.v.cb))}</b>`
+    if(p.id === 'cole' && !LIM) sub += `<br>In bolla <b>${n0(s.v.cb)}</b> · fuori bolla <b>${n0(Math.max(0, t - s.v.cb))}</b>`
       + `<div class="split"><i style="width:${t ? Math.min(100, s.v.cb / t * 100) : 0}%;background:var(--v3)"></i><i style="width:${t ? Math.max(0, 100 - s.v.cb / t * 100) : 0}%;background:var(--v2)"></i></div>`;
     return `<div class="card"><h3><span class="dot" style="background:${p.col}"></span>${P2(p, esc(p.nome))}</h3><div class="big num">${n0(t)}</div><div class="sub">${sub}</div></div>`;
   };
@@ -699,8 +702,11 @@ function datiForm(){
   const n = $('dNote').value.trim(); if(n) o.note = n;
   return o;
 }
+// Vista ridotta: i Totali di Edicolè non si vedono ma restano salvati come sono.
+const tieniNascosti = (d, o) => { if(LIM && pieno(G[d], 'ct')) o.ct = G[d].ct; return o; };
 async function salva(){
   const d = aperto, o = datiForm();
+  if(Object.keys(o).length) tieniNascosti(d, o);
   try{
     if(!Object.keys(o).length){ if(G[d]) await backend.remove(d); }
     else await backend.save(d, o);
@@ -722,7 +728,7 @@ $('dCancel').onclick = () => $('dlg').close();
 $('dayForm').onsubmit = async e => { e.preventDefault(); if(await salva()){ $('dlg').close(); toast('Salvato'); } };
 $('dDel').onclick = async () => {
   if(!confirm('Svuotare il giorno? Numeri e note di questo giorno vengono cancellati.')) return;
-  try{ await backend.remove(aperto); $('dlg').close(); toast('Giorno svuotato'); }catch(e){ toast('Non riuscito: ' + e.message); }
+  try{ const resta = tieniNascosti(aperto, {}); if(Object.keys(resta).length) await backend.save(aperto, resta); else await backend.remove(aperto); $('dlg').close(); toast('Giorno svuotato'); }catch(e){ toast('Non riuscito: ' + e.message); }
 };
 $('dlg').addEventListener('click', e => { if(e.target === $('dlg')) $('dlg').close(); });
 campiGiorno();

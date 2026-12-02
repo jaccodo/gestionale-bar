@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Gestionale">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&display=swap">
 <style>
@@ -120,6 +120,7 @@ body.lim [data-solo-pieno]{display:none!important}
 /* Pallino dell'attività 2: accanto a Incasso2, spese e stipendi 2, sempre (anche sul telefono). */
 .p2{white-space:nowrap}
 .p2::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--i2);margin-right:5px;vertical-align:1px}
+body.staff .p2::before{display:none}
 .hint{font-size:.75rem;color:var(--muted);margin:8px 2px 0}
 
 /* tabella giorni, come un foglio Excel */
@@ -1043,7 +1044,7 @@ function render0(){
   $('mTitle').classList.toggle('zoom', lvl !== 'a');
   $('next').disabled = lvl === 'm' ? month >= cur : lvl === 'y' ? y >= +cur.slice(0, 4) : yearsStart + 11 >= +cur.slice(0, 4);
   $('oggi').hidden = lvl === 'm' && month === cur;
-  if(LIM && view === 'spese') view = 'home';
+  if(LIM && SEZ.find(x => x.v === view)?.a2) view = 'home';
   // Dipendenti: solo le loro sezioni (con una sola, niente Home).
   if(STAFF && !STAFF.includes(view) && !(view === 'home' && STAFF.length > 1)) view = STAFF.length > 1 ? 'home' : STAFF[0];
   for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari']){
@@ -1501,7 +1502,7 @@ const SEZ = [
   { v: 'riepilogo', nome: 'Riepilogo', sub: 'ricavi, costi, utile, costo al giorno' },
   { v: 'criticita', nome: 'Criticità', sub: 'problemi dei turni, grado da 1 a 5' },
   { v: 'ferie', nome: 'Ferie', sub: 'richieste, conferme, eventi' },
-  { v: 'orari', nome: 'Orari dipendenti', sub: 'turni, marcature, report' },
+  { v: 'orari', nome: 'Orari dipendenti', sub: 'turni, marcature, report', a2: true },
   { v: 'brioche', nome: 'Brioche', sub: 'brioche giornaliere dei pasticceri' },
   { v: 'vini', nome: 'Carta dei vini', sub: 'vini, costi e prezzi' },
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
@@ -1619,7 +1620,7 @@ addEventListener('resize', altezzaCornice);
    Le vedono i soci e le responsabili; ognuna corregge o cancella le sue, i soci tutto (controllato anche dalle regole).
    Collezione bar_criticita: { data, turno, grado, testo, email, nome, creata, aggiornata }. */
 // Responsabili: impronta SHA-256 dell'email (l'indirizzo non è scritto nel codice pubblico). Vedono solo questa sezione.
-const RESP_IMPRONTE = ['40ffac044b3e2e65faa22c2a30c45e0fd030176ebd6b4af04084124bc0f7ab28', '8f38be487bb5b1a1de2293117138243eaa16fdf2f2eab3cbe41ca64e6d0b4b32'];
+const RESP_IMPRONTE = ['40ffac044b3e2e65faa22c2a30c45e0fd030176ebd6b4af04084124bc0f7ab28', '8f38be487bb5b1a1de2293117138243eaa16fdf2f2eab3cbe41ca64e6d0b4b32', '08da9142e0d0ee068f1da97a8908a2dd17b70807ce7df56624b5c822a845330c'];
 let RESP = false;
 let STAFF = null;          // null = socio; altrimenti le sezioni che può vedere (dipendenti, responsabili)
 let crCaricate = false;
@@ -2837,7 +2838,7 @@ function signedIn(u){
     // Dopo ogni accesso si parte dalla Home, sul mese in corso.
     view = 'home'; rsOpen = false; calLevel = 'm'; month = TODAY().slice(0, 7);
     document.body.classList.toggle('lim', LIM);
-    if(LIM && view === 'spese') view = 'giorni';
+    if(LIM && SEZ.find(x => x.v === view)?.a2) view = 'giorni';
     gate(null); render();
     setTimeout(controllaPromemoria, 1500);
     riapriScadenze();
@@ -3202,7 +3203,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v55';
+const APP_VER = 'bar-v56';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
