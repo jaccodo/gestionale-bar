@@ -444,6 +444,12 @@ const rosso = d => domenica(d) || !!festa(d);
 // MOD: modifiche di un solo giorno { 'AAAA-MM-GG_idPersona': { data, pid, s?, me, mu, pe, pu, n } }
 // ruolo: 'tit' = titolare (vede e cambia tutto), 'dip' = dipendente (vede solo i Turni); mioPid = il dipendente che ha fatto l'accesso
 let G = {}, PERS = [], STD = {}, MOD = {}, me = null, backend = null, ruolo = 'tit', mioPid = null;
+// Tasto indietro del telefono (lo gestisce il gestionale): torna alla scheda di prima.
+const tabStoria = [];
+window.indietro = () => {
+  if(!tabStoria.length) return false;
+  tab = tabStoria.pop(); selP = null; selStd = null; bozzaStd = null; sessionStorage.setItem('orari-tab', tab); render(); return true;
+};
 let tab = sessionStorage.getItem('orari-tab') || 'turni', lvl = 'm', cur = TODAY().slice(0, 7), cy = +cur.slice(0, 4), selP = null;
 const DEMO = new URLSearchParams(location.search).has('prova');
 const tit = () => ruolo === 'tit';
@@ -548,7 +554,7 @@ function disegnaSchede(){
   if(!mie.some(([id]) => id === tab)) tab = 'turni';
   $('tabs').innerHTML = mie.map(([id, nome]) => `<button class="tab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${nome}</button>`).join('');
   $('tabs').querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { selP = null; selStd = null; bozzaStd = null; tab = b.dataset.tab; sessionStorage.setItem('orari-tab', tab); render(); });
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { if(b.dataset.tab !== tab) tabStoria.push(tab); selP = null; selStd = null; bozzaStd = null; tab = b.dataset.tab; sessionStorage.setItem('orari-tab', tab); render(); });
 }
 
 function render(){

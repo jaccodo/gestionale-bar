@@ -2611,7 +2611,49 @@ $('prev').onclick = () => sposta(-1);
 $('next').onclick = () => { if(!$('next').disabled) sposta(1); };
 $('oggi').onclick = () => { calLevel = 'm'; setMonth(TODAY().slice(0, 7)); };
 $('mTitle').onclick = zoomOut;
-const setView = v => { view = v; ssSet('bar-vista', v); render(); window.scrollTo(0, 0); };
+/* ---------- tasto indietro del telefono ----------
+   L'app tiene un passo "di guardia" nella cronologia: ogni indietro fa un passo dentro l'app e rimette la guardia:
+   chiude la finestra aperta (anche dentro le sezioni Orari, Brioche, Catalogo…), poi torna alla scheda di prima
+   della sezione, poi alla sezione di prima, fino alla Home. Dalla Home il primo indietro avvisa, il secondo esce.
+   Ferie e Carta dei vini hanno già i loro passi dentro la cornice. */
+const storiaViste = [];
+let indietroArmato = false, avvisoUscita = 0;
+const armaIndietro = () => { if(indietroArmato) return; indietroArmato = true; try{ history.pushState({ bar: 1 }, ''); }catch(e){} };
+const vistaPermessa = v => !!v && (v === 'home' || SEZ.some(x => x.v === v) || ['giorni', 'calendario', 'spese', 'fatture', 'stipendi', 'riepilogo'].includes(v))
+  && !(LIM && SEZ.find(x => x.v === v)?.a2) && !(STAFF && v !== 'home' && !STAFF.includes(v)) && !(STAFF && v === 'home' && STAFF.length < 2);
+function chiudiDialogo(d, W){ const ev = new W.Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if(!ev.defaultPrevented && d.open) d.close(); }
+function passoIndietro(){
+  const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+  if(dlg){ chiudiDialogo(dlg, window); return true; }
+  const f = cornici[view];
+  if(ESTERNE[view] && f){
+    try{
+      const w = f.contentWindow, d = f.contentDocument;
+      const fd = [...d.querySelectorAll('dialog[open]')].pop();
+      if(fd){ chiudiDialogo(fd, w); return true; }
+      if([...d.querySelectorAll('.sheet')].some(x => !x.hidden) && typeof w.closeSheets === 'function'){ w.closeSheets(); return true; }
+      if(typeof w.indietro === 'function' && w.indietro()) return true;
+    }catch(e){}
+  }
+  let v;
+  do{ v = storiaViste.pop(); }while(v !== undefined && (v === view || !vistaPermessa(v)));
+  if(v === undefined) v = vistaPermessa('home') ? 'home' : null;
+  if(!v || v === view) return false;
+  view = v; ssSet('bar-vista', v); render(); window.scrollTo(0, 0);
+  return true;
+}
+addEventListener('popstate', e => {
+  if(e.state?.bar) return;              // di nuovo sul passo di guardia: niente da fare
+  indietroArmato = false;
+  if(passoIndietro()){ armaIndietro(); return; }
+  // Niente da chiudere: il prossimo indietro esce dall'app.
+  if(Date.now() - avvisoUscita > 4000){ avvisoUscita = Date.now(); toast('Tocca ancora indietro per uscire'); }
+});
+// Ogni finestra aperta rimette la guardia (dalla Home, dopo l'avviso, l'indietro chiude prima la finestra).
+const _showModal = HTMLDialogElement.prototype.showModal;
+HTMLDialogElement.prototype.showModal = function(){ armaIndietro(); return _showModal.call(this); };
+addEventListener('pointerdown', armaIndietro, { capture: true });
+const setView = v => { if(v !== view){ storiaViste.push(view); if(storiaViste.length > 40) storiaViste.shift(); } view = v; ssSet('bar-vista', v); render(); window.scrollTo(0, 0); armaIndietro(); };
 $('tab-giorni').onclick = () => setView('giorni');
 $('tab-calendario').onclick = () => setView('calendario');
 $('tab-spese').onclick = () => setView('spese');
@@ -3210,7 +3252,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v59';
+const APP_VER = 'bar-v60';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

@@ -434,11 +434,11 @@ addEventListener('wheel', e => { if(!e.ctrlKey || document.querySelector('dialog
 }
 
 /* ---------- schede ---------- */
-document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-  tab = b.dataset.tab;
-  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x === b)));
-  render();
-});
+const tabStoria = [];
+const vaiTab = t => { tab = t; document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === t))); render(); };
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => { if(b.dataset.tab !== tab) tabStoria.push(tab); vaiTab(b.dataset.tab); });
+// Tasto indietro del telefono (lo gestisce il gestionale): torna alla scheda di prima.
+window.indietro = () => { if(!tabStoria.length) return false; vaiTab(tabStoria.pop()); return true; };
 
 let notaPop = null;
 function chiudiNota(){ notaPop?.remove(); notaPop = null; }

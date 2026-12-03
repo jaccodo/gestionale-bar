@@ -134,6 +134,18 @@ main .wrap{padding-block:14px 120px}
 .pill.proposta{background:color-mix(in srgb,var(--pend) 20%,var(--surface));color:var(--pend-fg)}
 .pill.confermata{background:var(--good-soft);color:var(--good)}
 .pill.rifiutata{background:var(--bad-soft);color:var(--bad)}
+/* Le mie ferie dei dipendenti: elenco compatto delle ferie in programma */
+.mie-c{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 0 10px;overflow:hidden}
+.mie-c .r{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line)}
+.mie-c .r:first-child{border-top:0}
+.mie-c .r .q{flex:1;min-width:0}
+.mie-c .r b{display:block;font-size:.9rem;font-weight:700}
+.mie-c .r .meta{margin:0;font-size:.75rem}
+.mie-c .r .pill{font-size:.66rem;padding:2px 7px}
+.mie-c .az{display:flex;gap:12px;margin-top:3px}
+.mie-c .az button{border:0;background:none;padding:0;font:inherit;font-size:.75rem;font-weight:700;color:var(--accent);cursor:pointer}
+.mie-c .nota{font-size:.75rem;color:var(--muted);margin-top:2px;white-space:pre-wrap}
+.mie-h{font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 2px 6px}
 .note{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:.86rem;white-space:pre-wrap}
 .note b{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:2px}
 .overlap{margin-top:10px;font-size:.84rem}
@@ -1025,6 +1037,7 @@ function renderMie(){
       ${r.stato === 'proposta' ? `<div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button><button class="btn ghost" data-ritira="${r.id}" type="button">Ritira la proposta</button></div>`
         : admin && r.stato === 'confermata' ? `<div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button></div>` : ''}
     </div>`;
+  if(!admin){ $('v-mie').innerHTML = mieCompatte(future); legaMie(); return; }
   let h = `<div class="sum"><div class="stat"><b>${conf}</b><span>giorni confermati nel ${y}</span></div><div class="stat"><b>${att}</b><span>giorni in attesa</span></div></div>`;
   if(!mine.length) h += `<div class="empty"><b>Nessuna richiesta</b>Tocca "${admin ? 'Segna' : 'Proponi'} ferie" per indicare il periodo che vorresti.</div>`;
   else{
@@ -1032,6 +1045,19 @@ function renderMie(){
     if(past.length) h += `<details class="decise"><summary>Passate (${past.length})</summary>${past.map(card).join('')}</details>`;
   }
   $('v-mie').innerHTML = h;
+  legaMie();
+}
+// Dipendenti: niente conteggi dei giorni, solo le ferie in programma (confermate e in attesa), una riga per periodo.
+function mieCompatte(future){
+  const lista = future.filter(r => r.stato !== 'rifiutata').sort((a, b) => a.dal.localeCompare(b.dal));
+  if(!lista.length) return `<div class="empty"><b>Nessuna ferie in programma</b>Tocca "Proponi ferie" per indicare il periodo che vorresti.</div>`;
+  return `<div class="mie-h">Ferie in programma</div><div class="mie-c">${lista.map(r => `<div class="r"><div class="q">
+      <b>${esc(rangeTxt(r))}</b><div class="meta">${daysTxt(r)}${r.stato === 'proposta' ? ' · la decidiamo ' + esc(nextWednesday()) : ''}</div>
+      ${NOTE[r.id] ? `<div class="nota">Nota: ${esc(NOTE[r.id])}</div>` : ''}
+      ${r.stato === 'proposta' ? `<div class="az"><button data-mod="${r.id}" type="button">Modifica date</button><button data-ritira="${r.id}" type="button">Ritira</button></div>` : ''}
+    </div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>`).join('')}</div>`;
+}
+function legaMie(){
   $('v-mie').querySelectorAll('[data-mod]').forEach(b => b.onclick = () => openEdit(b.dataset.mod));
   $('v-mie').querySelectorAll('[data-ritira]').forEach(b => b.onclick = async () => {
     const r = R.find(x => x.id === b.dataset.ritira); if(!r) return;
