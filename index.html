@@ -1783,7 +1783,7 @@ function renderMarcature(){
   giorni.reverse();
   const tot = giorni.reduce((t, d) => t + minGiorno(MC[d]), 0), lav = giorni.filter(d => minGiorno(MC[d])).length;
   // Le ore si scrivono sempre a mano (niente "segna adesso"): così sono quelle precise.
-  let h = `<div class="mc-top"><div class="mc-sum">Ore del mese: <b>${hm(tot)}</b> · ${lav} ${lav === 1 ? 'giorno' : 'giorni'}</div><div style="display:flex;gap:8px"><button class="btn ghost" id="mcPdf" type="button" title="Ti arriva per mail il PDF delle ore di questo mese">PDF</button>${month === cur ? `<button class="btn" id="mcOggi" type="button">${MC[oggi] ? 'Modifica le ore di oggi' : '+ Ore di oggi'}</button>` : ''}</div></div>`;
+  let h = `<div class="mc-top"><div class="mc-sum">Ore del mese: <b>${hm(tot)}</b> · ${lav} ${lav === 1 ? 'giorno' : 'giorni'}</div><div style="display:flex;gap:8px"><button class="btn ghost" id="mcPdf" type="button" title="Ti arriva per mail il PDF delle ore di questo mese">Esporta PDF</button>${month === cur ? `<button class="btn" id="mcOggi" type="button">${MC[oggi] ? 'Modifica le ore di oggi' : '+ Ore di oggi'}</button>` : ''}</div></div>`;
   if(!giorni.length) h += `<div class="cr-vuoto">Questo mese non è ancora cominciato.</div>`;
   else h += `<div class="mc-list">${giorni.map(d => { const r = MC[d], m = minGiorno(r), dt = parse(d);
     return `<button type="button" class="mc-r${r ? '' : ' vuoto'}${d === oggi ? ' oggi' : ''}" data-mc="${d}"><span class="d">${esc(fGiornoBreve.format(dt))}<b>${dt.getDate()}</b></span>
@@ -3417,7 +3417,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v65';
+const APP_VER = 'bar-v66';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

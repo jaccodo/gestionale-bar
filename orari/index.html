@@ -905,8 +905,15 @@ const TIPI = {
 };
 const assente = t => !!t && (t.s === 'R' || t.s === 'F');   // riposo o ferie: niente orari
 // Turno di una persona in un giorno: la modifica di quel giorno se c'è, altrimenti l'orario standard di quel giorno della settimana.
-function turnoDi(d, pid){
-  const m = MOD[d + '_' + pid]; if(m) return { ...m, mod: true };
+// L'orario standard vale da solo solo fino a 3 settimane da oggi: più avanti i giorni restano liberi (turni da decidere)
+// finché i titolari non li inseriscono (Cambia o Orari temporanei). sempre = true usa lo standard comunque (bozze).
+const SETT_STD = 3;
+const limiteStd = () => shiftDay(TODAY(), SETT_STD * 7);
+const daDecidere = d => d > limiteStd();
+function turnoDi(d, pid, sempre){
+  // std = giorno oltre le 3 settimane inserito uguale allo standard: è un turno deciso, non un cambio.
+  const m = MOD[d + '_' + pid]; if(m) return { ...m, mod: !m.std };
+  if(!sempre && daDecidere(d)) return null;
   const s = STD[pid]?.[parse(d).getDay()]; return s ? { ...s } : null;
 }
 // Turno a metà: entrata senza uscita o il contrario.
@@ -951,20 +958,20 @@ function vTurni(){
       return `<i class="b ${t.mod ? 'mod' : ''}" style="background:${TIPI[k].col}" title="${esc(p.nome)}: ${esc(testoT(t))}">${esc(sigla(p.nome))}</i>`; }).join('')}</span>`;
     const vuoto = !Object.keys(STD).length && !Object.keys(MOD).length;
     return filtroMio('Tutti', 'Solo i miei') + griglia(cur, cella) + leg
-      + `<p class="hint">${vuoto && tit() ? 'Ancora nessun turno: metti gli orari di ognuno nella scheda Orari standard. ' : ''}Tocca un giorno per vedere gli orari di tutti. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
+      + `<p class="hint">${vuoto && tit() ? 'Ancora nessun turno: metti gli orari di ognuno nella scheda Orari standard. ' : ''}Gli orari standard si vedono fino al ${esc(fLong.format(parse(limiteStd())))}: dopo i giorni restano liberi finché non vengono inseriti i turni. Tocca un giorno per vedere gli orari di tutti. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
   }
   if(lvl === 'y'){
     let h = '';
     for(let k = 1; k <= 12; k++){
       const m = `${cy}-${pad(k)}`, n = daysIn(m), first = (parse(m + '-01').getDay() + 6) % 7;
       let g = WDH.map((w, i) => `<span class="hd ${i === 6 ? 'dom' : ''}">${w[0]}</span>`).join('') + '<span></span>'.repeat(first), nm = 0;
-      for(let i = 1; i <= n; i++){ const d = `${m}-${pad(i)}`, cambi = persTurni().some(p => MOD[d + '_' + p.id]); if(cambi) nm++;
+      for(let i = 1; i <= n; i++){ const d = `${m}-${pad(i)}`, cambi = persTurni().some(p => MOD[d + '_' + p.id] && !MOD[d + '_' + p.id].std); if(cambi) nm++;
         g += `<span class="${domenica(d) ? 'dom' : ''} ${festa(d) ? 'fes' : ''} ${cambi ? 'si' : ''} ${d === TODAY() ? 'og' : ''}" title="${esc(festa(d))}">${i}</span>`; }
       h += `<button type="button" class="mini" data-month="${m}"><h4>${fML.format(parse(m + '-01'))}<small>${nm ? nm + (nm === 1 ? ' cambio' : ' cambi') : ''}</small></h4><div class="g">${g}</div></button>`;
     }
     return filtroMio('Tutti', 'Solo i miei') + `<div class="yr">${h}</div><p class="hint">In rosso domeniche e festivi; in azzurro i giorni con un orario cambiato. Tocca un mese per aprirlo.</p>`;
   }
-  return `<div class="anni">${anniDati().map(y => { const n = Object.values(MOD).filter(m => m.data.startsWith(y) && (!soloIo || m.pid === mioPid)).length;
+  return `<div class="anni">${anniDati().map(y => { const n = Object.values(MOD).filter(m => !m.std && m.data.startsWith(y) && (!soloIo || m.pid === mioPid)).length;
     return `<button type="button" class="mini" data-year="${y}"><h4>${y}</h4><div style="font-size:.85rem;color:var(--muted)">${n} ${n === 1 ? 'orario cambiato' : 'orari cambiati'}</div></button>`; }).join('')}</div><p class="hint">Tocca un anno per aprirlo.</p>`;
 }
 
@@ -975,8 +982,9 @@ function disegnaTurni(){
   if(tMode === 'tmp') return disegnaTmpGiorno();
   const d = tAperto, fs = festa(d);
   $('tTitle').innerHTML = esc(fLong.format(parse(d))) + (fs ? `<small>${esc(fs)}</small>` : domenica(d) ? '<small>Domenica</small>' : '');
-  $('tBody').innerHTML = `<div class="tlist">${attiviTurni().map(p => { const t = turnoDi(d, p.id), o = oreT(t);
-    return `<div class="trow ${p.id === mioPid ? 'io' : ''}">${tagT(t)}<span class="tn"><b>${esc(p.nome)}</b><span>${esc(testoT(t))}${o ? ` · ${hm(o)} h` : ''}</span>${t?.mod ? `<small>Orario cambiato${t.n ? ': ' + esc(t.n) : ''}</small>` : ''}</span>
+  const libero = daDecidere(d);
+  $('tBody').innerHTML = `${libero ? `<p class="hint" style="margin:0 0 10px">Oltre le prossime ${SETT_STD} settimane i turni non sono ancora decisi.</p>` : ''}<div class="tlist">${attiviTurni().map(p => { const t = turnoDi(d, p.id), o = oreT(t);
+    return `<div class="trow ${p.id === mioPid ? 'io' : ''}">${tagT(t)}<span class="tn"><b>${esc(p.nome)}</b><span>${esc(!t && libero ? 'Da decidere' : testoT(t))}${o ? ` · ${hm(o)} h` : ''}</span>${t?.mod ? `<small>Orario cambiato${t.n ? ': ' + esc(t.n) : ''}</small>` : ''}</span>
       ${tit() ? `<button class="btn ghost sm2" type="button" data-cambia="${esc(p.id)}">Cambia</button>` : ''}</div>`; }).join('')}</div>
     ${tit() ? '<p class="hint">"Cambia" vale solo per questo giorno e i dipendenti lo vedono. Gli orari di tutte le settimane si cambiano in Orari standard.</p>' : ''}`;
   $('tBody').querySelectorAll('[data-cambia]').forEach(b => b.onclick = () => apriMod(d, b.dataset.cambia));
@@ -1150,7 +1158,7 @@ function legaTmp(){
       gg.forEach(d => { g[d] = {}; attiviTurni().forEach(p => { const c = pulisciT(sett[p.id]?.[parse(d).getDay()] || {}); if(c) g[d][p.id] = c; }); });
       TMP = { tipo: 'cop', pid: selFerie, nome: 'Copertura ferie ' + nomeDi(selFerie).split(' ')[0], dal, al, g };
     } else {
-      gg.forEach(d => { g[d] = {}; attiviTurni().forEach(p => { const t = turnoDi(d, p.id), c = t && pulisciT(t); if(c) g[d][p.id] = c; }); });
+      gg.forEach(d => { g[d] = {}; attiviTurni().forEach(p => { const t = turnoDi(d, p.id, true), c = t && pulisciT(t); if(c) g[d][p.id] = c; }); });
       TMP = { tipo: 'mod', nome: 'Orari modificati', dal, al, g };
     }
     ultimoInvio = null; salvaTmp(); render();
@@ -1194,15 +1202,20 @@ async function inserisci(){
       const r = TMP.g[d]?.[p.id] || {};
       if(incompleto(r)) return toast(`Manca un orario di ${p.nome.split(' ')[0]} il ${fLong.format(parse(d))}`);
       const id = d + '_' + p.id;
-      if(!diverso(d, p.id)){ if(MOD[id]) del.push(id); continue; }
-      const c = pulisciT(r) || { s: 'R' }, prima = MOD[id], uguale = prima && JSON.stringify(pulisciT(prima)) === JSON.stringify(c);
+      // Oltre le 3 settimane si salvano anche i giorni uguali allo standard (std: true), se no resterebbero da decidere.
+      if(!diverso(d, p.id)){
+        if(daDecidere(d)){ const c = pulisciT(r) || { s: 'R' }; set.push([id, { data: d, pid: p.id, ...c, std: true }]); }
+        else if(MOD[id]) del.push(id);
+        continue;
+      }
+      const c = pulisciT(r) || { s: 'R' }, prima = MOD[id], uguale = prima && !prima.std && JSON.stringify(pulisciT(prima)) === JSON.stringify(c);
       set.push([id, { data: d, pid: p.id, ...c, n: c.s === 'F' ? 'Ferie' : uguale && prima.n ? prima.n : TMP.nome }]);
       cambi.push(p.nome.split(' ')[0] + ' ' + (c.s === 'R' ? 'libero' : c.s === 'F' ? 'ferie' : testoT(c)));
     }
     if(cambi.length) righe.push(cap(wdShort(d)) + ' ' + Number(d.slice(8)) + ': ' + cambi.join(', '));
   }
   const verbo = TMP.tipo === 'cop' ? 'Confermare' : 'Inserire';
-  if(!confirm(`${verbo} i turni dal ${dataL(TMP.dal)} al ${dataL(TMP.al)}?\n${set.length} orari diversi dal solito. I turni già presenti in quei giorni vengono sostituiti e il PDF arriva per mail.`)) return;
+  if(!confirm(`${verbo} i turni dal ${dataL(TMP.dal)} al ${dataL(TMP.al)}?\n${set.filter(x => !x[1].std).length} orari diversi dal solito. I turni già presenti in quei giorni vengono sostituiti e il PDF arriva per mail.`)) return;
   try{
     await backend.batchMod(set, del);
     const u = { titolo: TMP.nome, dal: TMP.dal, al: TMP.al, righe, mail: true };
@@ -1224,7 +1237,7 @@ function apriMod(d, pid){
 function caricaMod(){
   const d = $('mData').value, pid = $('mPers').value; if(!d || !pid) return;
   const m = MOD[d + '_' + pid], s = STD[pid]?.[parse(d).getDay()];
-  mBozza = JSON.parse(JSON.stringify(m || s || {})); delete mBozza.data; delete mBozza.pid;
+  mBozza = JSON.parse(JSON.stringify(m || s || {})); delete mBozza.data; delete mBozza.pid; delete mBozza.std;
   $('mPrima').textContent = `Di solito il ${NOMI_G[parse(d).getDay()].toLowerCase()}: ${s ? testoT(s) : 'orario non impostato'}.`;
   $('mDel').hidden = !m;
   disegnaMod();
