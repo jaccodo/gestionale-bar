@@ -22,7 +22,7 @@
   --accent:#1c2230; --on-accent:#ffffff; --ico:#1f6b4f;
   --i1:#2f63b6; --i1-soft:#e4ecf8; --i2:#c0562f; --i2-soft:#f8e8e1;
   --am:#b98100; --am-soft:#fbf0d6; --pm:#5a4fb0; --pm-soft:#ebe8f8;
-  --t0:#2f7d5b; --t1:#c0562f; --t2:#3b6fb6; --t3:#a8437f; --t4:#8a7a18; --t5:#6a52b8; --t6:#1f8a99; --t7:#8a5a2b; --t8:#5b6b8a;
+  --t0:#2f7d5b; --t1:#c0562f; --t2:#3b6fb6; --t3:#a8437f; --t4:#8a7a18; --t5:#6a52b8; --t6:#1f8a99; --t7:#8a5a2b; --t8:#5b6b8a; --t9:#b07a1e;
   --hol:#c62828; --hol-soft:#fde7e7;
   --good:#188046; --bad:#c62828; --warn:#8a5a00; --warn-soft:#fdf0d3;
   --u-bg:#1c2230; --u-fg:#f3f5f9; --u-muted:#a9b2c3; --u-line:rgba(255,255,255,.14); --u-soft:rgba(255,255,255,.07); --u-good:#5fd896; --u-bad:#ff8f8f;
@@ -927,10 +927,10 @@ function stStats(mesi){
   o.t1 = o.d1 + o.s1; o.t2 = o.d2 + o.s2; o.tot = o.t1 + o.t2; o.totF = o.tot + o.f24;
   return o;
 }
-// Tipologie a…i: nomi di base in TIPI_BASE, rinominabili da Spese › Tipologie.
-const TIPI_ID = ['a','b','c','d','e','f','g','h','i'];
+// Tipologie a…j: nomi di base in TIPI_BASE, rinominabili da Spese › Tipologie.
+const TIPI_ID = ['a','b','c','d','e','f','g','h','i','j'];
 // Tipologie scelte dall'utente il 2026-11-26. Si possono rinominare da Spese › Tipologie (il nome salvato vince).
-const TIPI_BASE = { a:'Spesa', b:'Frutta/verdura', c:'Pasticceria', d:'Ghiaccio', e:'Giornali', f:'Pasti/staff', g:'Stipendio', h:'Varie', i:'Sponsor' };
+const TIPI_BASE = { a:'Spesa', b:'Frutta/verdura', c:'Pasticceria', d:'Ghiaccio', e:'Giornali', f:'Pasti/staff', g:'Stipendio', h:'Varie', i:'Sponsor', j:'Pane' };   // j Pane aggiunta il 2026-12-03
 let TIPI = {};
 const tipoNome = t => (TIPI[t] || '').trim() || TIPI_BASE[t] || t.toUpperCase();
 
@@ -1323,7 +1323,7 @@ const tabellaMesi = tabellaPeriodi;
 // Tipologie o categorie non elencate finiscono in Generali. Gli stipendi stanno solo nei costi del personale.
 const VOCI_CC = [
   { nome: 'Servizi', ft: ['Energia elettrica', 'Acqua', 'Telefoniche', 'Vigilanza', 'Pubblicità', 'Consulenze e corsi'], sp: ['i'] },
-  { nome: 'Materie prime', ft: ['Merci'], sp: ['a', 'b', 'c', 'd'] },
+  { nome: 'Materie prime', ft: ['Merci'], sp: ['a', 'b', 'c', 'd', 'j'] },
   { nome: 'Affitto', ft: ['Affitto'], sp: [] },
   { nome: 'Commercialista', ft: ['Contabilità e paghe'], sp: [] },
   { nome: 'Generali', ft: ['Assicurazioni', 'Imposte varie', 'Spese varie'], sp: ['e', 'h'] },
@@ -3422,7 +3422,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v70';
+const APP_VER = 'bar-v71';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
