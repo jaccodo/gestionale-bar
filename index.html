@@ -473,6 +473,22 @@ textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 1px var(--a
 .cr-item .au{font-size:.78rem;color:var(--muted)}
 .cr-item .au b{color:var(--fg);font-weight:600}
 .cr-vuoto{color:var(--muted);text-align:center;padding:30px 10px}
+/* Marcature private dei dipendenti */
+.mc-top{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.mc-sum{font-size:.85rem;color:var(--muted)}
+.mc-sum b{color:var(--fg);font-size:1.05rem}
+.mc-list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mc-r{display:flex;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line);padding:8px 12px;cursor:pointer}
+.mc-r:first-child{border-top:0}
+.mc-r .d{width:46px;flex:none;font-size:.72rem;color:var(--muted);text-transform:capitalize}
+.mc-r .d b{display:block;color:var(--fg);font-size:.98rem;line-height:1.1}
+.mc-r .o{flex:1;min-width:0;font-size:.9rem}
+.mc-r .o .n{display:block;font-size:.75rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-r .h{font-weight:700;font-size:.88rem;white-space:nowrap}
+.mc-r.vuoto .o{color:var(--muted)}
+.mc-r.oggi{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.mc-priv{font-size:.78rem;color:var(--muted);margin:10px 2px 0}
+.mc-ore{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
 .grado-sel{display:flex;gap:8px;align-items:center}
 .grado-sel button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:var(--bg);cursor:pointer;font:inherit;font-weight:800;color:var(--muted)}
 .grado-sel button.on{background:var(--g);border-color:var(--g);color:#fff}
@@ -557,6 +573,7 @@ body.lim .solo-pieno{display:none!important}
     <section id="v-vini" class="v-app" hidden></section>
     <section id="v-catalogo" class="v-app" hidden></section>
     <section id="v-criticita" hidden></section>
+    <section id="v-marcature" hidden></section>
     <section id="v-ferie" class="v-app" hidden></section>
     <section id="v-orari" class="v-app" hidden></section>
   </div>
@@ -684,6 +701,24 @@ body.lim .solo-pieno{display:none!important}
     <div class="actions">
       <button class="btn danger" id="crDel" type="button">Elimina</button>
       <div class="r"><button class="btn ghost" id="crAnnulla" type="button">Annulla</button><button class="btn" id="crSalva" type="submit">Salva</button></div>
+    </div>
+  </form>
+</dialog>
+<dialog id="dlgMc">
+  <form class="sheet" id="mcForm" method="dialog" novalidate>
+    <h2 id="mcTit" style="text-transform:none">Marcatura</h2>
+    <div class="mc-ore">
+      <div class="field"><label for="mcE1">Entrata</label><input class="txt" id="mcE1" type="time"></div>
+      <div class="field"><label for="mcU1">Uscita</label><input class="txt" id="mcU1" type="time"></div>
+      <div class="field"><label for="mcE2">Entrata 2 <span class="hint">· se rientri</span></label><input class="txt" id="mcE2" type="time"></div>
+      <div class="field"><label for="mcU2">Uscita 2</label><input class="txt" id="mcU2" type="time"></div>
+    </div>
+    <div class="field"><label for="mcNota">Note</label><textarea class="txt" id="mcNota" rows="3" maxlength="1000" placeholder="Es. straordinario, cambio turno, permesso…"></textarea></div>
+    <p class="hint" id="mcTot" style="margin:0 0 8px"></p>
+    <p class="err" id="mcErr" hidden></p>
+    <div class="actions">
+      <button class="btn danger" id="mcDel" type="button">Svuota</button>
+      <div class="r"><button class="btn ghost" id="mcAnnulla" type="button">Annulla</button><button class="btn" id="mcSalva" type="submit">Salva</button></div>
     </div>
   </form>
 </dialog>
@@ -1047,9 +1082,10 @@ function render0(){
   $('next').disabled = lvl === 'm' ? month >= cur : lvl === 'y' ? y >= +cur.slice(0, 4) : yearsStart + 11 >= +cur.slice(0, 4);
   $('oggi').hidden = lvl === 'm' && month === cur;
   if(LIM && SEZ.find(x => x.v === view)?.a2) view = 'home';
+  if(!STAFF && SEZ.find(x => x.v === view)?.dip) view = 'home';
   // Dipendenti: solo le loro sezioni (con una sola, niente Home).
   if(STAFF && !STAFF.includes(view) && !(view === 'home' && STAFF.length > 1)) view = STAFF.length > 1 ? 'home' : STAFF[0];
-  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari']){
+  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari','marcature']){
     $('tab-' + v)?.setAttribute('aria-selected', view === v);
     $('v-' + v).hidden = view !== v || (v === 'stipendi' && rsOpen);
   }
@@ -1064,6 +1100,7 @@ function render0(){
   else if(view === 'stipendi') rsOpen ? renderRS() : renderStipendi();
   else if(ESTERNE[view]) renderEsterna(view);
   else if(view === 'criticita') renderCriticita();
+  else if(view === 'marcature') renderMarcature();
   else renderRiepilogo();
 }
 
@@ -1491,6 +1528,7 @@ const ICO = {
   catalogo: '<path d="M12 3 20 7.2v9.6L12 21l-8-4.2V7.2z"/><path d="M4 7.2 12 11.4l8-4.2M12 11.4V21"/>',
   ferie: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>',
   orari: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  marcature: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
   criticita: '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   brioche: '<path d="M4 15c0-4.5 3.6-8 8-8s8 3.5 8 8"/><path d="M4 15c2 2 5 3 8 3s6-1 8-3"/><path d="M9 8.2 10.5 17M15 8.2 13.5 17"/>',
 };
@@ -1504,7 +1542,8 @@ const SEZ = [
   { v: 'riepilogo', nome: 'Riepilogo', sub: 'ricavi, costi, utile, costo al giorno' },
   { v: 'criticita', nome: 'Criticità', sub: 'problemi dei turni, grado da 1 a 5' },
   { v: 'ferie', nome: 'Ferie', sub: 'richieste, conferme, eventi' },
-  { v: 'orari', nome: 'Orari dipendenti', sub: 'turni, marcature, report', a2: true },
+  { v: 'orari', nome: 'Orari collaboratori', sub: 'turni, marcature, report', a2: true },
+  { v: 'marcature', nome: 'Marcature', sub: 'le tue ore del mese, solo per te', dip: true },
   { v: 'brioche', nome: 'Brioche', sub: 'brioche giornaliere dei pasticceri' },
   { v: 'vini', nome: 'Carta dei vini', sub: 'vini, costi e prezzi' },
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
@@ -1514,8 +1553,9 @@ const SEZ = [
 let HOME_ORD = (() => { try{ const h = JSON.parse(lsGet('bar-home') || 'null'); if(Array.isArray(h)) return h; }catch(e){} return []; })();
 // Dipendenti e responsabili: il loro ordine resta su questo dispositivo (chiave a parte, non si mescola con quello dei soci).
 let HOME_STAFF = (() => { try{ const h = JSON.parse(lsGet('bar-home-staff') || 'null'); if(Array.isArray(h)) return h; }catch(e){} return []; })();
+// Le sezioni "dip" (Marcature private) sono solo dei dipendenti: i soci non le vedono.
 const sezOrdinate = () => { const o = STAFF ? HOME_STAFF : HOME_ORD;
-  return [...o.map(v => SEZ.find(x => x.v === v)).filter(Boolean), ...SEZ.filter(x => !o.includes(x.v))]; };
+  return [...o.map(v => SEZ.find(x => x.v === v)).filter(Boolean), ...SEZ.filter(x => !o.includes(x.v))].filter(x => !x.dip || STAFF); };
 function aggiornaHome(l){
   HOME_ORD = Array.isArray(l) ? l.filter(v => SEZ.some(x => x.v === v)) : [];
   lsSet('bar-home', JSON.stringify(HOME_ORD));
@@ -1537,7 +1577,7 @@ $('homeOrd').addEventListener('click', e => {
   [homeSel[i], homeSel[j]] = [homeSel[j], homeSel[i]]; homeMosso = v; disegnaOrdine();
   $('homeOrd').querySelector(`[data-${b.dataset.su ? 'su' : 'giu'}="${v}"]`)?.focus();
 });
-$('homeReset').onclick = () => { homeSel = SEZ.filter(x => !STAFF || STAFF.includes(x.v)).map(x => x.v); homeMosso = ''; disegnaOrdine(); };
+$('homeReset').onclick = () => { homeSel = SEZ.filter(x => STAFF ? STAFF.includes(x.v) : !x.dip).map(x => x.v); homeMosso = ''; disegnaOrdine(); };
 $('homeAnnulla').onclick = () => $('dlgHome').close();
 $('dlgHome').addEventListener('click', e => { if(e.target === $('dlgHome')) $('dlgHome').close(); });
 $('homeSalva').onclick = async () => {
@@ -1578,7 +1618,7 @@ $('v-home').addEventListener('click', e => {
 });
 let barraSel = [];
 function disegnaScelte(){
-  $('barraScelte').innerHTML = SEZ.filter(x => !(LIM && x.a2)).map(x => `<button type="button" class="chip" data-s="${x.v}" aria-pressed="${barraSel.includes(x.v)}">${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</button>`).join('');
+  $('barraScelte').innerHTML = SEZ.filter(x => !(LIM && x.a2) && !x.dip).map(x => `<button type="button" class="chip" data-s="${x.v}" aria-pressed="${barraSel.includes(x.v)}">${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</button>`).join('');
 }
 function apriBarra(){ barraSel = BARRA.filter(v => !(LIM && SEZ.find(x => x.v === v)?.a2)); $('barraErr').hidden = true; disegnaScelte(); $('dlgBarra').showModal(); }
 $('barraScelte').addEventListener('click', e => {
@@ -1607,7 +1647,7 @@ const ESTERNE = {
   vini: { dir: 'vini', titolo: 'Carta dei vini', prova: true },
   catalogo: { dir: 'catalogo', titolo: 'Catalogo prodotti' },
   ferie: { dir: 'ferie', titolo: 'Ferie', prova: true },
-  orari: { dir: 'orari', titolo: 'Orari dipendenti', prova: true },
+  orari: { dir: 'orari', titolo: 'Orari collaboratori', prova: true },
 };
 const cornici = {};
 function renderEsterna(v){
@@ -1708,6 +1748,95 @@ $('crDel').onclick = async () => {
   try{ await backend.delCr(crEdit.id); $('dlgCr').close(); toast('Criticità eliminata'); }
   catch(er){ $('crErr').textContent = 'Non eliminata: ' + (er.message || 'riprova'); $('crErr').hidden = false; }
 };
+/* ---------- Marcature private dei dipendenti ----------
+   Ogni dipendente degli Orari segna da solo entrata e uscita (anche due fasce al giorno) e una nota, e vede il
+   riepilogo delle ore del mese. Le vede e le cambia solo lui/lei: nemmeno i titolari (lo decidono le regole).
+   Firestore: bar_marcature/<email>/giorni/<AAAA-MM-GG> = { e1, u1, e2, u2, nota, aggiornato }. */
+let MC = {}, mcCaricate = false;
+const minuti = t => /^\d{2}:\d{2}$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null;
+const durata = (e, u) => { const a = minuti(e), b = minuti(u); return a == null || b == null ? 0 : b >= a ? b - a : b + 1440 - a; };   // uscita dopo mezzanotte
+const minGiorno = r => r ? durata(r.e1, r.u1) + durata(r.e2, r.u2) : 0;
+const hm = m => m ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : '0 h';
+const fasce = r => [[r.e1, r.u1], [r.e2, r.u2]].filter(([e, u]) => e || u).map(([e, u]) => `${e || '…'}–${u || '…'}`).join(' · ');
+const mcProssimo = r => !r?.e1 ? 'e1' : !r?.u1 ? 'u1' : !r?.e2 ? 'e2' : !r?.u2 ? 'u2' : null;
+const fGiornoBreve = new Intl.DateTimeFormat('it-IT', { weekday: 'short' });
+function renderMarcature(){
+  const lvl = calLevel, oggi = TODAY(), cur = oggi.slice(0, 7);
+  const priv = `<p class="mc-priv">Le tue marcature le vedi solo tu: i titolari non le vedono.</p>`;
+  if(lvl !== 'm'){
+    // Anno: totale di ogni mese; anni: totale di ogni anno. Tocco = si apre quel periodo.
+    const [y] = month.split('-').map(Number);
+    const periodi = lvl === 'y' ? Array.from({ length: 12 }, (_, i) => `${y}-${pad(i + 1)}`).filter(k => k <= cur).reverse()
+      : Array.from({ length: 12 }, (_, i) => String(yearsStart + i)).filter(k => k <= cur.slice(0, 4)).reverse();
+    let tutto = 0;
+    const righe = periodi.map(k => {
+      const giorni = Object.keys(MC).filter(d => d.startsWith(k)), m = giorni.reduce((t, d) => t + minGiorno(MC[d]), 0), n = giorni.filter(d => minGiorno(MC[d])).length;
+      tutto += m;
+      const nome = lvl === 'y' ? fMonth.format(parse(k + '-01')) : k;
+      return `<button type="button" class="mc-r${m ? '' : ' vuoto'}" data-per="${k}"><span class="o"><b style="text-transform:capitalize">${esc(nome)}</b><span class="n">${n ? n + (n === 1 ? ' giorno' : ' giorni') : 'nessuna marcatura'}</span></span><span class="h">${m ? hm(m) : '—'}</span></button>`;
+    }).join('');
+    $('v-marcature').innerHTML = `<div class="mc-top"><div class="mc-sum">Ore ${lvl === 'y' ? 'nel ' + y : 'in tutto'}: <b>${hm(tutto)}</b></div></div><div class="mc-list">${righe}</div>${priv}`;
+    return;
+  }
+  const [y, mo] = month.split('-').map(Number), ultimo = new Date(y, mo, 0).getDate();
+  const giorni = [];
+  for(let g = 1; g <= ultimo; g++){ const d = `${month}-${pad(g)}`; if(d <= oggi) giorni.push(d); }
+  giorni.reverse();
+  const tot = giorni.reduce((t, d) => t + minGiorno(MC[d]), 0), lav = giorni.filter(d => minGiorno(MC[d])).length;
+  const k = month === cur ? mcProssimo(MC[oggi]) : null;
+  let h = `<div class="mc-top"><div class="mc-sum">Ore del mese: <b>${hm(tot)}</b> · ${lav} ${lav === 1 ? 'giorno' : 'giorni'}</div>${k ? `<button class="btn" id="mcOra" type="button">Segna ${k[0] === 'e' ? 'entrata' : 'uscita'} ora</button>` : ''}</div>`;
+  if(!giorni.length) h += `<div class="cr-vuoto">Questo mese non è ancora cominciato.</div>`;
+  else h += `<div class="mc-list">${giorni.map(d => { const r = MC[d], m = minGiorno(r), dt = parse(d);
+    return `<button type="button" class="mc-r${r ? '' : ' vuoto'}${d === oggi ? ' oggi' : ''}" data-mc="${d}"><span class="d">${esc(fGiornoBreve.format(dt))}<b>${dt.getDate()}</b></span>
+      <span class="o">${r && fasce(r) ? esc(fasce(r)) : r ? '' : '—'}${r?.nota ? `<span class="n">${esc(r.nota)}</span>` : ''}</span><span class="h">${m ? hm(m) : ''}</span></button>`; }).join('')}</div>`;
+  $('v-marcature').innerHTML = h + priv;
+}
+let mcGiorno = '';
+const mcCampi = ['e1', 'u1', 'e2', 'u2'];
+const mcInput = k => $('mc' + k[0].toUpperCase() + k[1]);
+function mcTotForm(){ const r = Object.fromEntries(mcCampi.map(k => [k, mcInput(k).value])); const m = minGiorno(r); $('mcTot').textContent = m ? 'Totale del giorno: ' + hm(m) : ''; }
+function apriMc(d){
+  mcGiorno = d; const r = MC[d] || {};
+  $('mcTit').textContent = fLong.format(parse(d)).replace(/^./, c => c.toUpperCase());
+  mcCampi.forEach(k => { mcInput(k).value = r[k] || ''; });
+  $('mcNota').value = r.nota || ''; $('mcDel').hidden = !MC[d]; $('mcErr').hidden = true;
+  mcTotForm(); $('dlgMc').showModal();
+}
+$('mcForm').addEventListener('input', mcTotForm);
+$('v-marcature').addEventListener('click', async e => {
+  const per = e.target.closest('[data-per]');
+  if(per){ if(calLevel === 'y'){ month = per.dataset.per; calLevel = 'm'; } else { month = per.dataset.per + '-' + (per.dataset.per === TODAY().slice(0, 4) ? TODAY().slice(5, 7) : '12'); calLevel = 'y'; } render(); return; }
+  if(e.target.closest('#mcOra')){
+    const oggi = TODAY(), r = { ...(MC[oggi] || {}) }, k = mcProssimo(r); if(!k) return;
+    const ora = fOra.format(new Date()); r[k] = ora;
+    try{ await backend.setMc(oggi, r); toast((k[0] === 'e' ? 'Entrata' : 'Uscita') + ' segnata alle ' + ora); }
+    catch(er){ toast('Non salvata: ' + (er.message || 'riprova')); }
+    return;
+  }
+  const b = e.target.closest('[data-mc]'); if(b) apriMc(b.dataset.mc);
+});
+$('mcAnnulla').onclick = () => $('dlgMc').close();
+$('mcForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = m => { $('mcErr').textContent = m; $('mcErr').hidden = false; };
+  const r = {};
+  mcCampi.forEach(k => { const v = mcInput(k).value; if(v) r[k] = v.slice(0, 5); });
+  const nota = $('mcNota').value.trim(); if(nota) r.nota = nota;
+  if((r.u1 && !r.e1) || (r.u2 && !r.e2)) return err('Manca l\'entrata prima dell\'uscita.');
+  if((r.e2 || r.u2) && !r.u1) return err('Prima completa la prima fascia (entrata e uscita).');
+  $('mcSalva').disabled = true;
+  try{
+    if(Object.keys(r).length) await backend.setMc(mcGiorno, r); else if(MC[mcGiorno]) await backend.delMc(mcGiorno);
+    $('dlgMc').close(); toast('Marcatura salvata');
+  }catch(er){ err('Non salvata: ' + (er.message || 'riprova')); }
+  finally{ $('mcSalva').disabled = false; }
+});
+$('mcDel').onclick = async () => {
+  if(!MC[mcGiorno] || !confirm('Svuotare la marcatura di questo giorno?')) return;
+  try{ await backend.delMc(mcGiorno); $('dlgMc').close(); toast('Marcatura svuotata'); }
+  catch(er){ $('mcErr').textContent = 'Non riuscito: ' + (er.message || 'riprova'); $('mcErr').hidden = false; }
+};
+
 // Accesso di dipendenti e responsabili: niente password dell'app (non vedono i conti), solo le loro sezioni:
 // Ferie e Orari per chi è tra i dipendenti di quelle sezioni, Criticità per le responsabili.
 function signedInStaff(u, sezioni){
@@ -2627,7 +2756,7 @@ const storiaViste = [];
 let indietroArmato = false, avvisoUscita = 0;
 const armaIndietro = () => { if(indietroArmato) return; indietroArmato = true; try{ history.pushState({ bar: 1 }, ''); }catch(e){} };
 const vistaPermessa = v => !!v && (v === 'home' || SEZ.some(x => x.v === v) || ['giorni', 'calendario', 'spese', 'fatture', 'stipendi', 'riepilogo'].includes(v))
-  && !(LIM && SEZ.find(x => x.v === v)?.a2) && !(STAFF && v !== 'home' && !STAFF.includes(v)) && !(STAFF && v === 'home' && STAFF.length < 2);
+  && !(LIM && SEZ.find(x => x.v === v)?.a2) && !(!STAFF && SEZ.find(x => x.v === v)?.dip) && !(STAFF && v !== 'home' && !STAFF.includes(v)) && !(STAFF && v === 'home' && STAFF.length < 2);
 function chiudiDialogo(d, W){ const ev = new W.Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if(!ev.defaultPrevented && d.open) d.close(); }
 function passoIndietro(){
   const dlg = [...document.querySelectorAll('dialog[open]')].pop();
@@ -3023,7 +3152,7 @@ function startDemo(){
     updPers: async (id, p) => { PERS = PERS.map(x => x.id === id ? { ...x, ...p } : x); storeSt(); },
     delPers: async id => { PERS = PERS.filter(x => x.id !== id); storeSt(); },
     nomiFerie: async () => ['Anna Rossi', 'Elena Fabbri'],
-    logout: async () => { try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_SP); localStorage.removeItem(KEY_ST); localStorage.removeItem(KEY_FT); localStorage.removeItem('bar-prova-prom'); localStorage.removeItem('bar-prova-catft'); localStorage.removeItem('bar-prova-accesso'); localStorage.removeItem('bar-prova-iva'); localStorage.removeItem('bar-prova-cr'); }catch(e){} location.href = location.pathname; },
+    logout: async () => { try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_SP); localStorage.removeItem(KEY_ST); localStorage.removeItem(KEY_FT); localStorage.removeItem('bar-prova-prom'); localStorage.removeItem('bar-prova-catft'); localStorage.removeItem('bar-prova-accesso'); localStorage.removeItem('bar-prova-iva'); localStorage.removeItem('bar-prova-cr'); localStorage.removeItem('bar-prova-mc'); }catch(e){} location.href = location.pathname; },
   };
   { const v = Number(lsGet('bar-prova-iva')); if(lsGet('bar-prova-iva') && Number.isFinite(v)) IVA_INC = v; }
   try{ const b = JSON.parse(lsGet('bar-prova-barra') || 'null'); if(b) aggiornaBarra(b); }catch(e){}
@@ -3044,11 +3173,25 @@ function startDemo(){
     updCr: async (id, r) => { CR = CR.map(c => c.id === id ? { ...c, ...r, aggiornata: new Date().toISOString() } : c); storeCr(); },
     delCr: async id => { CR = CR.filter(c => c.id !== id); storeCr(); },
   });
+  // Marcature finte del dipendente (?prova&dip)
+  try{ MC = JSON.parse(lsGet('bar-prova-mc') || 'null'); }catch(e){ MC = null; }
+  if(!MC || typeof MC !== 'object'){
+    MC = {};
+    for(let g = 1; g <= 6; g++){ const d = new Date(); d.setDate(d.getDate() - g); if(d.getDay() === 2) continue;
+      MC[iso(d)] = g % 3 ? { e1: '07:58', u1: '14:02' } : { e1: '08:00', u1: '12:30', e2: '16:00', u2: '20:05', nota: g === 3 ? 'Cambio turno con Anna' : undefined }; }
+    MC = JSON.parse(JSON.stringify(MC));
+  }
+  mcCaricate = true;
+  const storeMc = () => { lsSet('bar-prova-mc', JSON.stringify(MC)); render(); };
+  Object.assign(backend, {
+    setMc: async (d, r) => { MC = { ...MC, [d]: r }; storeMc(); },
+    delMc: async d => { const n = { ...MC }; delete n[d]; MC = n; storeMc(); },
+  });
   gate(null);
   // ?prova&resp = come una responsabile, ?prova&dip = come un dipendente
   crCaricate = true;
   if(new URLSearchParams(location.search).has('resp')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['criticita', 'ferie', 'orari']);
-  if(new URLSearchParams(location.search).has('dip')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['ferie', 'orari']);
+  if(new URLSearchParams(location.search).has('dip')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['ferie', 'orari', 'marcature']);
   signedIn({ email: 'prova@locale', nome: 'Prova' });
 }
 
@@ -3110,6 +3253,8 @@ async function startFirebase(){
       setFtCat: (id, c) => run(S.updateDoc(S.doc(ftCol, id), { categoria: c ? c : S.deleteField() })),
       setBarra: l => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'barra_' + auth.currentUser.uid), { sezioni: l, aggiornato: new Date().toISOString(), da: auth.currentUser.email }, { merge: true })),
       setHome: l => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'barra_' + auth.currentUser.uid), { home: l, aggiornato: new Date().toISOString(), da: auth.currentUser.email }, { merge: true })),
+      setMc: (d, r) => run(S.setDoc(S.doc(db, 'bar_marcature', auth.currentUser.email.toLowerCase(), 'giorni', d), { ...r, aggiornato: new Date().toISOString() })),
+      delMc: d => run(S.deleteDoc(S.doc(db, 'bar_marcature', auth.currentUser.email.toLowerCase(), 'giorni', d))),
       setIva: n => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'iva'), { aliquota: n, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
       setPromemoria: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_fatture'), { ...p, da: auth.currentUser.email })),
       setScadenze: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_scadenze'), p)),
@@ -3144,8 +3289,8 @@ async function startFirebase(){
     A.onAuthStateChanged(auth, user => {
       if(unsub){ unsub(); unsub = null; }
       unsubs.forEach(u => u()); unsubs = [];
-      for(const d of ['dlgVedi','dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
-      if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; RESP = false; STAFF = null; crCaricate = false; document.body.classList.remove('staff', 'staff1'); rsOpen = false; gate('login'); return; }
+      for(const d of ['dlgVedi','dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgMc','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
+      if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; MC = {}; mcCaricate = false; RESP = false; STAFF = null; crCaricate = false; document.body.classList.remove('staff', 'staff1'); rsOpen = false; gate('login'); return; }
       gate('loading', 'Carico gli incassi…');
       // Criticità: dal server solo le recenti (ultimi due mesi), dalla copia sul dispositivo tutte.
       const daCr = shiftMonth(TODAY().slice(0, 7), -2) + '-01';
@@ -3165,8 +3310,10 @@ async function startFirebase(){
         const resp = RESP_IMPRONTE.includes(await impronta(em));
         if(resp) r.push('criticita');
         if(await esiste(S.doc(db, 'bar_ferie_staff', em))) r.push('ferie');
-        // Orari: i dipendenti degli Orari e le responsabili (vedono i Turni).
-        if(resp || await esiste(S.doc(db, 'bar_orari_staff', em))) r.push('orari');
+        // Orari: i dipendenti degli Orari e le responsabili (vedono i Turni). Marcature private: solo i dipendenti degli Orari.
+        const dipOrari = await esiste(S.doc(db, 'bar_orari_staff', em));
+        if(resp || dipOrari) r.push('orari');
+        if(dipOrari) r.push('marcature');
         return r;
       };
       const entra = r => {
@@ -3177,6 +3324,14 @@ async function startFirebase(){
           ascoltaCr();
           // La prima volta su questo dispositivo la copia è vuota: si legge dal server.
           S.getDocs(S.query(crCol, S.where('data', '>=', daCr))).catch(() => {});
+        }
+        if(r.includes('marcature')){
+          // Le sue marcature: dal server le recenti, dalla copia sul dispositivo tutte (la prima volta tutte dal server).
+          const mcCol = S.collection(db, 'bar_marcature', String(user.email).toLowerCase(), 'giorni');
+          unsubs.push(S.onSnapshot(S.query(mcCol, S.where(S.documentId(), '>=', daCr)), () => {}, () => {}));
+          unsubs.push(S.onSnapshot(mcCol, { source: 'cache' }, q => { MC = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); mcCaricate = true; renderPresto(); }, () => {}));
+          const KT = 'bar-mc-tutte-' + user.uid;
+          if(!lsGet(KT)) S.getDocs(mcCol).then(() => lsSet(KT, '1')).catch(() => {});
         }
         signedInStaff({ email: user.email, nome: user.displayName }, r);
       };
@@ -3259,7 +3414,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v61';
+const APP_VER = 'bar-v62';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
