@@ -1471,11 +1471,11 @@ function renderRiepilogo(){
     <div class="card bcard">
       <h3>Costi commerciali · ${cosa}</h3>
       <table class="xl bt"><colgroup><col class="c-v"><col><col><col></colgroup>
-        <thead><tr><th>Voce</th><th><span class="p2">Spese</span></th><th>Fatture</th><th>Totale</th></tr></thead>
-        <tbody>${b.voci.map(x => `<tr><td>${x.nome}</td><td>${v(x.sp)}</td><td>${v(x.ft)}</td><td class="tot">${v(x.tot)}<small class="pc">${pct(x.tot, b.cc.tot)}</small></td></tr>`).join('')}</tbody>
-        <tfoot><tr><td>Totale</td><td>${v(b.cc.sp)}</td><td>${v(b.cc.ft)}</td><td>${v(b.cc.tot)}</td></tr></tfoot>
+        <thead><tr><th>Voce</th><th>Fatture</th><th><span class="p2">Spese</span></th><th>Totale</th></tr></thead>
+        <tbody>${b.voci.map(x => `<tr><td>${x.nome}</td><td>${v(x.ft)}</td><td>${v(x.sp)}</td><td class="tot">${v(x.tot)}<small class="pc">${pct(x.tot, b.cc.tot)}</small></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>Totale</td><td>${v(b.cc.ft)}</td><td>${v(b.cc.sp)}</td><td>${v(b.cc.tot)}</td></tr></tfoot>
       </table>
-      <p class="sub" style="margin:8px 0 0"><span class="solo-pieno">Spese = scheda Spese (Obama). </span>Fatture = scheda Fatture con IVA (Incasso1). Gli stipendi sono nei costi del personale.</p>
+      <p class="sub" style="margin:8px 0 0">Fatture = scheda Fatture con IVA (Incasso1).<span class="solo-pieno"> Spese = scheda Spese (Obama).</span> Gli stipendi sono nei costi del personale.</p>
     </div>
 
     <div class="card bcard">
@@ -3451,7 +3451,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v73';
+const APP_VER = 'bar-v74';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
