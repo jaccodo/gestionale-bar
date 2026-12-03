@@ -1606,7 +1606,7 @@ function renderHome(){
   const ora = new Date().getHours(), saluto = ora < 13 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' : 'Buonasera';
   const riga = STAFF ? '' : hasInc(g) ? `Oggi: ${eur(LIM ? (g.incasso1 || 0) : tot(g))} di incassi.` : 'Oggi non ci sono ancora incassi segnati.';
   $('v-home').innerHTML = `<p class="home-hi">${saluto}${nome ? ' ' + esc(nome) : ''} · ${esc(fLong.format(parse(oggi)))}. ${riga}</p>
-    <div class="home-grid">${sezOrdinate().filter(x => !STAFF || STAFF.includes(x.v)).map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${x.sub}</span></button>`).join('')}</div>
+    <div class="home-grid">${sezOrdinate().filter(x => !STAFF || STAFF.includes(x.v)).map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${STAFF && x.v === 'vini' ? 'vini e prezzi' : x.sub}</span></button>`).join('')}</div>
     <div class="home-links"><button type="button" class="home-pers" id="homeApri">${STAFF ? 'Sposta le sezioni' : 'Riordina la Home'}</button>${STAFF ? '' : '<button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button>'}</div>`;
 }
 $('v-home').addEventListener('click', e => {
@@ -3192,8 +3192,8 @@ function startDemo(){
   gate(null);
   // ?prova&resp = come una responsabile, ?prova&dip = come un dipendente
   crCaricate = true;
-  if(new URLSearchParams(location.search).has('resp')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['criticita', 'ferie', 'orari']);
-  if(new URLSearchParams(location.search).has('dip')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['ferie', 'orari', 'marcature']);
+  if(new URLSearchParams(location.search).has('resp')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['criticita', 'ferie', 'orari', 'vini']);
+  if(new URLSearchParams(location.search).has('dip')) return signedInStaff({ email: 'prova@locale', nome: 'Prova' }, ['ferie', 'orari', 'marcature', 'vini']);
   signedIn({ email: 'prova@locale', nome: 'Prova' });
 }
 
@@ -3317,6 +3317,8 @@ async function startFirebase(){
         const dipOrari = await esiste(S.doc(db, 'bar_orari_staff', em));
         if(resp || dipOrari) r.push('orari');
         if(dipOrari) r.push('marcature');
+        // Carta dei vini (sola lettura, senza costi) per tutti i dipendenti e le responsabili.
+        if(r.length) r.push('vini');
         return r;
       };
       const entra = r => {
@@ -3417,7 +3419,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v67';
+const APP_VER = 'bar-v68';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

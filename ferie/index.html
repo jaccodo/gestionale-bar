@@ -63,6 +63,8 @@ main .wrap{padding-block:14px 120px}
 /* Il mese non si stringe mai (su iPhone finiva sotto i pulsanti): se lo spazio non basta, i pulsanti vanno a capo. */
 .monthbar h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0;text-transform:capitalize;white-space:nowrap;flex:0 0 auto}
 .monthbar .nav{margin-left:auto}
+/* Mese ripetuto in grande sotto il calendario (per ora solo per Lorenzo, che sul suo iPhone non lo vedeva in alto). */
+.mese-sotto{margin:10px 0 4px;padding:10px 14px;border-radius:12px;background:var(--accent);color:var(--on-accent,#fff);font-family:var(--f-display);font-weight:700;font-size:1.25rem;text-align:center;text-transform:capitalize}
 @media (max-width:420px){.monthbar h2{font-size:1.05rem}.monthbar .txt-btn{padding:0 9px}.monthbar .icon-btn{width:34px}.monthbar .nav{gap:4px}.monthbar .lungo{display:none}}
 .monthbar .txt-btn{white-space:nowrap}
 .mlbl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;margin-left:-6px;border-radius:10px}
@@ -371,6 +373,7 @@ if(window.top === window.self) location.replace('../' + (location.search.include
         </div>
       </div>
       <div class="grid" id="grid"></div>
+      <div class="mese-sotto" id="meseSotto" hidden></div>
       <p class="calhint" id="calHint" hidden></p>
       <div class="legend" id="legend">
         <span><span class="bar c">Nome</span>ferie confermate</span>
@@ -599,6 +602,9 @@ let month = (() => { const d = new Date(); return new Date(d.getFullYear(), d.ge
 let dayOpen = null;
 let gesYear = new Date().getFullYear();
 
+// Mese in grande sotto il calendario: per Lorenzo Morelli (su questo telefono si accende anche con ferie-mese-sotto = 1).
+const meseSotto = () => { try{ if(localStorage.getItem('ferie-mese-sotto') === '1') return true; }catch(e){}
+  return !!me && String(nomeDi(me.email, me.nome)).toLowerCase().replace(/\s+/g, ' ').trim() === 'lorenzo morelli'; };
 const nomeDi = (email, riserva) => STAFF[email]?.nome || riserva || String(email || '').split('@')[0];
 const nm = r => nomeDi(r.email, r.nome);
 const isMine = r => r.email === me?.email;
@@ -760,7 +766,7 @@ function segniAnno(y){
 }
 function renderYear(){
   const y = month.getFullYear(), today = TODAY(), seg = segniAnno(y), now = new Date();
-  $('monthLbl').textContent = y; $('monthLbl').classList.remove('top');
+  $('monthLbl').textContent = y; $('monthLbl').classList.remove('top'); $('meseSotto').hidden = true;
   const fM = new Intl.DateTimeFormat('it-IT', { month:'long' });
   let h = '';
   for(let mi = 0; mi < 12; mi++){
@@ -781,7 +787,7 @@ function renderYear(){
 function tastoInvio(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.currentTarget.click(); } }
 function renderYears(){
   const now = new Date().getFullYear(), sel = month.getFullYear();
-  $('monthLbl').textContent = `${yearsStart} – ${yearsStart + 11}`; $('monthLbl').classList.add('top');
+  $('monthLbl').textContent = `${yearsStart} – ${yearsStart + 11}`; $('monthLbl').classList.add('top'); $('meseSotto').hidden = true;
   let h = '';
   for(let y = yearsStart; y < yearsStart + 12; y++){
     const giorniConf = R.filter(r => r.stato === 'confermata').reduce((s, r) => s + giorniNellAnno(r, y), 0);
@@ -804,6 +810,7 @@ function renderCal(){
   $('grid').className = 'cal';
   $('monthLbl').classList.remove('top');
   $('monthLbl').textContent = fMonth.format(month);
+  $('meseSotto').textContent = fMonth.format(month); $('meseSotto').hidden = !meseSotto();
   const start = new Date(month); start.setDate(1 - ((month.getDay() + 6) % 7));   // lunedì
   const today = TODAY();
   const wide = matchMedia('(min-width:700px)').matches;
