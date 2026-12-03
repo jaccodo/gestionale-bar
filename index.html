@@ -282,6 +282,31 @@ textarea.txt{width:100%;min-height:64px;resize:vertical;font:inherit;font-weight
 .xl.spese th.l,.xl.spese td.l{text-align:left}
 .xl.spese tr.gap td{border-top:2px solid var(--line)}
 .ptipi{display:grid;gap:8px}
+/* Spese stile foglio: righe strette, griglia fitta, tipologia come lettera colorata. */
+.xl.spese,.xl.ptab{font-size:.84rem}
+.xl.spese th,.xl.spese td,.xl.ptab th,.xl.ptab td{padding:5px 8px}
+.xl.spese thead th,.xl.ptab thead th{padding-block:6px}
+.xl.spese col.c-day{width:62px}
+.xl.spese col.c-t{width:34px}
+.xl.spese col.c-imp{width:86px}
+.xl.spese td.t{text-align:center;padding-inline:4px}
+.xl.spese td.day{color:var(--fg)}
+.xl.spese td.day.rip{color:var(--muted);opacity:.55}
+.xl.spese td.day small{display:inline;margin-left:4px}
+.xl.spese td.nome small.tn{display:block;color:var(--muted);font-size:.7rem;line-height:1.2}
+.xl.spese tbody tr.gap td{border-top:1px solid color-mix(in srgb,var(--muted) 45%,transparent)}
+.xl.spese small.autob{display:inline-block;margin:2px 0 0;font-size:.6rem;padding:0 5px}
+.xl.ptab{table-layout:auto}
+.xl.ptab tbody tr{cursor:default}
+.xl.ptab tbody tr:hover td{background:none}
+.xl.ptab td.l,.xl.ptab th.l{text-align:left}
+.xl.ptab td.n{color:var(--muted)}
+.xl.ptab td.pc{width:1%;min-width:74px;background-repeat:no-repeat;background-size:var(--w) 100%;background-position:left}
+.sp-tot{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+.sp-tot h3{margin:0;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);flex-basis:100%}
+.sp-tot .big{font-size:1.5rem}
+.sp-tot small{color:var(--muted);font-size:.78rem}
+@media (max-width:560px){.xl.spese col.c-day{width:50px}.xl.spese col.c-imp{width:74px}.xl.spese td.day small{display:block;margin:0}.xl.spese th,.xl.spese td,.xl.ptab th,.xl.ptab td{padding:5px 6px}}
 .ptipo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;font-size:.88rem}
 .ptipo .b{grid-column:1 / -1;height:6px;border-radius:999px;background:var(--soft);overflow:hidden}
 .ptipo .b i{display:block;height:100%;border-radius:999px}
@@ -2490,10 +2515,11 @@ function renderSpese(){
   let prev = '';
   const rows = list.map(x => {
     const dt = parse(x.data), nuovo = x.data !== prev; prev = x.data;
+    // Come in un foglio: il giorno c'è su ogni riga (più chiaro se ripete quello sopra), la tipologia è la sua lettera colorata.
     return `<tr tabindex="0" ${x.auto ? `data-auto="${x.mese}" title="Calcolata dalla scheda Stipendi: tocca per aprire la busta paga"` : `data-sp="${x.id}"`}${nuovo ? ' class="gap"' : ''}>
-      <td class="day">${nuovo ? `<b>${dt.getDate()}</b><small>${fWd.format(dt).replace('.', '')}</small>` : ''}</td>
-      <td class="l">${tipoTag(x.tipo)}</td>
-      <td class="nome">${esc(x.nome)}${x.auto ? '<small class="autob">automatica</small>' : ''}${x.rimettere ? `<b class="rim-n">${esc(x.rimettere)}</b>` : ''}</td>
+      <td class="day${nuovo ? '' : ' rip'}"><b>${dt.getDate()}</b><small>${fWd.format(dt).replace('.', '')}</small></td>
+      <td class="t" title="${esc(tipoNome(x.tipo))}"><span class="tipo"><i style="background:${tipoCol(x.tipo)}">${x.tipo}</i></span></td>
+      <td class="nome">${esc(x.nome)}<small class="tn">${esc(tipoNome(x.tipo))}${x.auto ? ' · <span class="autob">auto</span>' : ''}</small>${x.rimettere ? `<b class="rim-n">${esc(x.rimettere)}</b>` : ''}</td>
       <td class="tot">${num(x.importo)}</td>
     </tr>`;
   }).join('');
@@ -2501,18 +2527,21 @@ function renderSpese(){
   $('v-spese').innerHTML = `
     ${top}
     <div class="cards">
-      <div class="card">
-        <h3><span class="p2">Totale spese</span> · ${calLevel === 'm' ? fMonth.format(parse(month + '-01')) : month.slice(0, 4)}</h3>
-        <div class="big num">${eur(sm.totale)}</div>
+      <div class="sheetwrap">
+        <div class="sp-tot"><h3><span class="p2">Totale spese</span> · ${calLevel === 'm' ? fMonth.format(parse(month + '-01')) : month.slice(0, 4)}</h3>
+          <div><span class="big num">${eur(sm.totale)}</span> <small>${list.length} ${list.length === 1 ? 'spesa' : 'spese'}</small></div></div>
+        ${tipiUsati.length ? `<table class="xl ptab">
+          <thead><tr><th class="l">Tipologia</th><th>N.</th><th>Importo</th><th>%</th></tr></thead>
+          <tbody>${tipiUsati.map(t => { const n = list.filter(x => x.tipo === t).length, w = (sm.perTipo[t] / sm.totale * 100).toFixed(1);
+            return `<tr><td class="l">${tipoTag(t)}</td><td class="n">${n}</td><td class="tot">${num(sm.perTipo[t])}</td>
+              <td class="pc" style="--w:${w}%;background-image:linear-gradient(color-mix(in srgb, ${tipoCol(t)} 30%, transparent), color-mix(in srgb, ${tipoCol(t)} 30%, transparent))">${pct(sm.perTipo[t], sm.totale)}</td></tr>`; }).join('')}</tbody>
+        </table>` : ''}
       </div>
-      ${tipiUsati.length ? `<div class="card"><h3>Per tipologia</h3><div class="ptipi">${tipiUsati.map(t => `
-        <div class="ptipo">${tipoTag(t)}<b class="num">${eur(sm.perTipo[t])}<small>${pct(sm.perTipo[t], sm.totale)}</small></b>
-          <div class="b"><i style="width:${sm.perTipo[t] / sm.totale * 100}%;background:${tipoCol(t)}"></i></div></div>`).join('')}</div></div>` : ''}
       ${calLevel === 'y' ? tabellaSpese() : list.length ? `<div class="sheetwrap"><table class="xl spese">
-        <colgroup><col class="c-day"><col class="c-tipo"><col><col class="c-imp"></colgroup>
-        <thead><tr><th>Giorno</th><th class="l">Tipologia</th><th class="l">Spesa</th><th>Importo</th></tr></thead>
+        <colgroup><col class="c-day"><col class="c-t"><col><col class="c-imp"></colgroup>
+        <thead><tr><th>Gg</th><th class="l" title="Tipologia">T</th><th class="l">Spesa</th><th>Importo</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td>Totale</td><td></td><td></td><td>${num(sm.totale)}</td></tr></tfoot>
+        <tfoot><tr><td colspan="3">Totale · ${list.length} ${list.length === 1 ? 'spesa' : 'spese'}</td><td>${num(sm.totale)}</td></tr></tfoot>
       </table></div>` : '<div class="card"><p class="muted" style="margin:0">Nessuna spesa segnata in questo mese. Tocca "+ Nuova spesa".</p></div>'}
     </div>
     ${calLevel === 'm' ? '<p class="hint">Tocca una riga per correggerla o eliminarla. Tocca il mese in alto (o pizzica) per vedere l\'anno.</p>' : ''}`;
@@ -3422,7 +3451,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v71';
+const APP_VER = 'bar-v72';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
