@@ -1749,7 +1749,7 @@ $('crDel').onclick = async () => {
   catch(er){ $('crErr').textContent = 'Non eliminata: ' + (er.message || 'riprova'); $('crErr').hidden = false; }
 };
 /* ---------- Marcature private dei dipendenti ----------
-   Ogni dipendente degli Orari segna da solo entrata e uscita (anche due fasce al giorno) e una nota, e vede il
+   Ogni dipendente degli Orari scrive a mano entrata e uscita (anche due fasce al giorno) e una nota, e vede il
    riepilogo delle ore del mese. Le vede e le cambia solo lui/lei: nemmeno i titolari (lo decidono le regole).
    Firestore: bar_marcature/<email>/giorni/<AAAA-MM-GG> = { e1, u1, e2, u2, nota, aggiornato }. */
 let MC = {}, mcCaricate = false;
@@ -1758,7 +1758,6 @@ const durata = (e, u) => { const a = minuti(e), b = minuti(u); return a == null 
 const minGiorno = r => r ? durata(r.e1, r.u1) + durata(r.e2, r.u2) : 0;
 const hm = m => m ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : '0 h';
 const fasce = r => [[r.e1, r.u1], [r.e2, r.u2]].filter(([e, u]) => e || u).map(([e, u]) => `${e || '…'}–${u || '…'}`).join(' · ');
-const mcProssimo = r => !r?.e1 ? 'e1' : !r?.u1 ? 'u1' : !r?.e2 ? 'e2' : !r?.u2 ? 'u2' : null;
 const fGiornoBreve = new Intl.DateTimeFormat('it-IT', { weekday: 'short' });
 function renderMarcature(){
   const lvl = calLevel, oggi = TODAY(), cur = oggi.slice(0, 7);
@@ -1783,8 +1782,8 @@ function renderMarcature(){
   for(let g = 1; g <= ultimo; g++){ const d = `${month}-${pad(g)}`; if(d <= oggi) giorni.push(d); }
   giorni.reverse();
   const tot = giorni.reduce((t, d) => t + minGiorno(MC[d]), 0), lav = giorni.filter(d => minGiorno(MC[d])).length;
-  const k = month === cur ? mcProssimo(MC[oggi]) : null;
-  let h = `<div class="mc-top"><div class="mc-sum">Ore del mese: <b>${hm(tot)}</b> · ${lav} ${lav === 1 ? 'giorno' : 'giorni'}</div>${k ? `<button class="btn" id="mcOra" type="button">Segna ${k[0] === 'e' ? 'entrata' : 'uscita'} ora</button>` : ''}</div>`;
+  // Le ore si scrivono sempre a mano (niente "segna adesso"): così sono quelle precise.
+  let h = `<div class="mc-top"><div class="mc-sum">Ore del mese: <b>${hm(tot)}</b> · ${lav} ${lav === 1 ? 'giorno' : 'giorni'}</div>${month === cur ? `<button class="btn" id="mcOggi" type="button">${MC[oggi] ? 'Modifica le ore di oggi' : '+ Ore di oggi'}</button>` : ''}</div>`;
   if(!giorni.length) h += `<div class="cr-vuoto">Questo mese non è ancora cominciato.</div>`;
   else h += `<div class="mc-list">${giorni.map(d => { const r = MC[d], m = minGiorno(r), dt = parse(d);
     return `<button type="button" class="mc-r${r ? '' : ' vuoto'}${d === oggi ? ' oggi' : ''}" data-mc="${d}"><span class="d">${esc(fGiornoBreve.format(dt))}<b>${dt.getDate()}</b></span>
@@ -1806,13 +1805,7 @@ $('mcForm').addEventListener('input', mcTotForm);
 $('v-marcature').addEventListener('click', async e => {
   const per = e.target.closest('[data-per]');
   if(per){ if(calLevel === 'y'){ month = per.dataset.per; calLevel = 'm'; } else { month = per.dataset.per + '-' + (per.dataset.per === TODAY().slice(0, 4) ? TODAY().slice(5, 7) : '12'); calLevel = 'y'; } render(); return; }
-  if(e.target.closest('#mcOra')){
-    const oggi = TODAY(), r = { ...(MC[oggi] || {}) }, k = mcProssimo(r); if(!k) return;
-    const ora = fOra.format(new Date()); r[k] = ora;
-    try{ await backend.setMc(oggi, r); toast((k[0] === 'e' ? 'Entrata' : 'Uscita') + ' segnata alle ' + ora); }
-    catch(er){ toast('Non salvata: ' + (er.message || 'riprova')); }
-    return;
-  }
+  if(e.target.closest('#mcOggi')) return apriMc(TODAY());
   const b = e.target.closest('[data-mc]'); if(b) apriMc(b.dataset.mc);
 });
 $('mcAnnulla').onclick = () => $('dlgMc').close();
@@ -3414,7 +3407,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v63';
+const APP_VER = 'bar-v64';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
