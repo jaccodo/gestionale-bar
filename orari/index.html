@@ -52,8 +52,10 @@ main .wrap{padding-block:14px 60px}
 .menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px;border-radius:8px;cursor:pointer;font-weight:600}
 .menu button:hover{background:var(--soft)}
 
-.monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.monthbar h2{font-family:var(--f-display);font-weight:600;font-size:1.25rem;margin:0;white-space:nowrap}
+.monthbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px;margin-bottom:12px}
+/* Il mese non si stringe mai (su iPhone poteva finire sotto i pulsanti): se lo spazio non basta, i pulsanti vanno a capo. */
+.monthbar h2{font-family:var(--f-display);font-weight:600;font-size:1.25rem;margin:0;white-space:nowrap;flex:0 0 auto}
+.monthbar .nav{margin-left:auto}
 .mlbl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;margin-left:-6px;border-radius:10px;text-transform:capitalize}
 .mlbl.zoom::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px)}
 .mlbl:hover{background:var(--soft)}
@@ -83,6 +85,8 @@ main .wrap{padding-block:14px 60px}
 .c .n{font-weight:700;font-size:.85rem;width:24px;height:24px;display:grid;place-items:center;border-radius:50%}
 .c.dom .n,.c.fes .n{color:var(--hol)}
 .c.oggi .n{background:var(--accent);color:var(--on-accent)}
+/* Mese ripetuto in grande sotto il calendario dei Turni (per ora solo per Lorenzo, che sul suo iPhone non lo vedeva in alto). */
+.mese-sotto{margin:10px 0 4px;padding:10px 14px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.25rem;text-align:center;text-transform:capitalize}
 .c .fl{font-size:.62rem;font-weight:700;color:var(--hol);line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .c .bs{display:flex;flex-wrap:wrap;gap:2px}
 .c .b{font-style:normal;font-size:.62rem;font-weight:700;color:#fff;border-radius:4px;padding:1px 3px;line-height:1.2}
@@ -479,6 +483,9 @@ const persOrd = () => [...PERS].sort((a, b) => (a.ordine ?? 99) - (b.ordine ?? 9
 const attiviTurni = () => persOrd().filter(p => p.attivo !== false);
 const attivi = () => attiviTurni().filter(p => !p.soloTurni);
 const nomeDi = pid => PERS.find(p => p.id === pid)?.nome || pid;
+// Mese in grande sotto il calendario dei Turni: per Lorenzo Morelli (su questo telefono si accende anche con ferie-mese-sotto = 1).
+const meseSotto = () => { try{ if(localStorage.getItem('ferie-mese-sotto') === '1') return true; }catch(e){}
+  return !!mioPid && String(nomeDi(mioPid)).toLowerCase().replace(/\s+/g, ' ').trim() === 'lorenzo morelli'; };
 const giorniDi = pref => Object.keys(G).filter(d => d.startsWith(pref)).sort();
 // Persone da mostrare in un periodo: quelle attive + quelle tolte che hanno dati nel periodo.
 function persPeriodo(pref){
@@ -957,7 +964,7 @@ function vTurni(){
       if(!k || (k === 'R' && !t.mod)) return '';
       return `<i class="b ${t.mod ? 'mod' : ''}" style="background:${TIPI[k].col}" title="${esc(p.nome)}: ${esc(testoT(t))}">${esc(sigla(p.nome))}</i>`; }).join('')}</span>`;
     const vuoto = !Object.keys(STD).length && !Object.keys(MOD).length;
-    return filtroMio('Tutti', 'Solo i miei') + griglia(cur, cella) + leg
+    return filtroMio('Tutti', 'Solo i miei') + griglia(cur, cella) + (meseSotto() ? `<div class="mese-sotto">${esc(fMonth.format(parse(cur + '-01')))}</div>` : '') + leg
       + `<p class="hint">${vuoto && tit() ? 'Ancora nessun turno: metti gli orari di ognuno nella scheda Orari standard. ' : ''}Gli orari standard si vedono fino al ${esc(fLong.format(parse(limiteStd())))}: dopo i giorni restano liberi finché non vengono inseriti i turni. Tocca un giorno per vedere gli orari di tutti. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
   }
   if(lvl === 'y'){

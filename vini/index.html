@@ -953,13 +953,13 @@ async function startFirebase(){
       gate('loading', 'Carico i vini…');
       unsubs.push(S.onSnapshot(pref, snap => setParamsLocal(snap.exists() ? snap.data() : null), () => {}));
       CARTA = null; viniServer = null; let ascoltoCarta = false;
-      unsubs.push(S.onSnapshot(ref, snap => {
+      unsubs.push(S.onSnapshot(ref, { includeMetadataChanges: true }, snap => {
         gate(null); canWrite = true; $('add').hidden = false;
         setData(snap.docs.map(d => d.data()));
         showImport(snap.empty && !snap.metadata.fromCache);
         if(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites){ viniServer = snap.docs.map(d => d.data()); allineaCarta(); }
         // Titolare: ascolto anche la copia per i dipendenti, per tenerla allineata.
-        if(!ascoltoCarta){ ascoltoCarta = true; unsubs.push(S.onSnapshot(cartaRef, sc => { if(sc.metadata.fromCache) return; CARTA = Object.fromEntries(sc.docs.map(d => [d.id, d.data()])); allineaCarta(); }, () => {})); }
+        if(!ascoltoCarta){ ascoltoCarta = true; unsubs.push(S.onSnapshot(cartaRef, { includeMetadataChanges: true }, sc => { if(sc.metadata.fromCache) return; CARTA = Object.fromEntries(sc.docs.map(d => [d.id, d.data()])); allineaCarta(); }, () => {})); }
       }, err => {
         if(err.code !== 'permission-denied') return gate('error', 'La carta non è raggiungibile. Controlla la connessione e riprova.');
         // Non è un titolare: i dipendenti vedono la carta senza costi, in sola lettura.
