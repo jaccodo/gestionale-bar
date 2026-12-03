@@ -372,7 +372,7 @@ if(window.top === window.self) location.replace('../' + (location.search.include
       <p class="calhint" id="calHint" hidden></p>
       <div class="legend" id="legend">
         <span><span class="bar c">Nome</span>ferie confermate</span>
-        <span><span class="bar p">Nome</span><span id="legendProp">tua proposta in attesa</span></span>
+        <span><span class="bar p">Nome</span><span id="legendProp">ferie in attesa</span></span>
         <span><span class="bar e">Evento</span>evento</span>
         <span><span class="sw hol"></span> festività</span>
         <span><span class="sw blk"></span> periodo bloccato</span>
@@ -600,7 +600,8 @@ let gesYear = new Date().getFullYear();
 const nomeDi = (email, riserva) => STAFF[email]?.nome || riserva || String(email || '').split('@')[0];
 const nm = r => nomeDi(r.email, r.nome);
 const isMine = r => r.email === me?.email;
-const visibleOnCal = r => r.stato === 'confermata' || (r.stato === 'proposta' && (admin || isMine(r)));
+// Le ferie in attesa si vedono da tutti nel calendario: così nessuno si fa idee su un periodo già chiesto da un collega.
+const visibleOnCal = r => r.stato === 'confermata' || r.stato === 'proposta';
 const blocchiIn = r => BLOCCHI.filter(b => overlaps(b, r)).sort((a, b) => a.dal.localeCompare(b.dal));
 const bloccoTxt = b => `${b.motivo || 'Periodo bloccato'} (${rangeTxt(b)})`;
 // Giorni di ferie di una richiesta che cadono in un certo anno (festività dentro il periodo comprese).
@@ -660,7 +661,7 @@ function render(){
   if(!me) return;
   $('roleLbl').textContent = admin ? 'titolari' : '';
   $('tabDec').hidden = !admin; $('tabRie').hidden = !admin; $('tabGes').hidden = !admin;
-  $('legendProp').textContent = admin ? 'proposta in attesa' : 'tua proposta in attesa';
+  $('legendProp').textContent = 'ferie in attesa';
   $('fab').lastChild.textContent = admin ? ' Segna ferie' : ' Proponi ferie';
   const pend = R.filter(r => r.stato === 'proposta');
   $('decCount').hidden = !pend.length; $('decCount').textContent = pend.length;
