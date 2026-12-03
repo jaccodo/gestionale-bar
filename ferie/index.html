@@ -59,9 +59,11 @@ main .wrap{padding-block:14px 120px}
 .banner{margin:0 0 12px;padding:10px 12px;border-radius:12px;font-size:.85rem;background:var(--warn-soft);color:var(--warn)}
 
 /* calendario */
-.monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
-.monthbar h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0;text-transform:capitalize;white-space:nowrap;min-width:0}
-@media (max-width:420px){.monthbar h2{font-size:1.05rem}.monthbar .txt-btn{padding:0 9px}.monthbar .icon-btn{width:34px}.monthbar .nav{gap:4px}}
+.monthbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 8px;margin-bottom:10px}
+/* Il mese non si stringe mai (su iPhone finiva sotto i pulsanti): se lo spazio non basta, i pulsanti vanno a capo. */
+.monthbar h2{font-family:var(--f-display);font-weight:600;font-size:1.2rem;margin:0;text-transform:capitalize;white-space:nowrap;flex:0 0 auto}
+.monthbar .nav{margin-left:auto}
+@media (max-width:420px){.monthbar h2{font-size:1.05rem}.monthbar .txt-btn{padding:0 9px}.monthbar .icon-btn{width:34px}.monthbar .nav{gap:4px}.monthbar .lungo{display:none}}
 .monthbar .txt-btn{white-space:nowrap}
 .mlbl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 6px;margin-left:-6px;border-radius:10px}
 .mlbl::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-3px)}
@@ -362,7 +364,7 @@ if(window.top === window.self) location.replace('../' + (location.search.include
       <div class="monthbar">
         <h2><button class="mlbl" id="monthLbl" type="button"></button></h2>
         <div class="nav">
-          <button class="txt-btn" id="addEvBtn" type="button" hidden>+ Evento</button>
+          <button class="txt-btn" id="addEvBtn" type="button" aria-label="Aggiungi evento" hidden>+<span class="lungo"> Evento</span></button>
           <button class="txt-btn" id="todayBtn" type="button">Oggi</button>
           <button class="icon-btn" id="prevBtn" type="button" aria-label="Mese precedente">‹</button>
           <button class="icon-btn" id="nextBtn" type="button" aria-label="Mese successivo">›</button>
@@ -957,8 +959,16 @@ function openReq(id){
     const m = $('reqBody').querySelector('[data-motivo]'); if(m && same) m.value = motivo;
   } else {
     $('reqBody').innerHTML = `<div class="card"><div class="card-top"><div><div class="person"><i class="dot" style="--c:${statoCol(r)}"></i>${esc(nm(r))}</div><div class="range">${esc(rangeTxt(r))}</div><div class="meta">${daysTxt(r)}</div></div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>
-      ${isMine(r) && r.stato === 'proposta' ? `<div class="meta" style="margin-top:8px">La decidiamo ${esc(nextWednesday())}. La trovi anche in "Le mie".</div><div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button></div>` : ''}</div>`;
+      ${isMine(r) && r.stato === 'proposta' ? `<div class="meta" style="margin-top:8px">La decidiamo ${esc(nextWednesday())}. La trovi anche in "Le mie".</div><div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button><button class="btn ghost" data-ritira="${r.id}" type="button">Ritira la proposta</button></div>` : ''}</div>`;
     const mb = $('reqBody').querySelector('[data-mod]'); if(mb) mb.onclick = () => openEdit(r.id);
+    // Chi ha fatto la proposta (per errore, o non serve più) la toglie da qui, finché è in attesa.
+    const rb = $('reqBody').querySelector('[data-ritira]');
+    if(rb) rb.onclick = async () => {
+      if(!confirm(`Ritiri la proposta ${rangeTxt(r)}?`)) return;
+      rb.disabled = true;
+      try{ await backend.remove(r, !!NOTE[r.id]); closeSheets(); toast('Proposta ritirata'); }
+      catch(e){ rb.disabled = false; toast('Non riuscito: ' + (e.message || 'riprova')); }
+    };
   }
   $('reqBack').hidden = !back;
   $('reqBack').onclick = () => openDay(back);
