@@ -1783,7 +1783,7 @@ function renderMarcature(){
   giorni.reverse();
   const tot = giorni.reduce((t, d) => t + minGiorno(MC[d]), 0), lav = giorni.filter(d => minGiorno(MC[d])).length;
   // Le ore si scrivono sempre a mano (niente "segna adesso"): così sono quelle precise.
-  let h = `<div class="mc-top"><div class="mc-sum">Ore del mese: <b>${hm(tot)}</b> · ${lav} ${lav === 1 ? 'giorno' : 'giorni'}</div>${month === cur ? `<button class="btn" id="mcOggi" type="button">${MC[oggi] ? 'Modifica le ore di oggi' : '+ Ore di oggi'}</button>` : ''}</div>`;
+  let h = `<div class="mc-top"><div class="mc-sum">Ore del mese: <b>${hm(tot)}</b> · ${lav} ${lav === 1 ? 'giorno' : 'giorni'}</div><div style="display:flex;gap:8px"><button class="btn ghost" id="mcPdf" type="button" title="Ti arriva per mail il PDF delle ore di questo mese">PDF</button>${month === cur ? `<button class="btn" id="mcOggi" type="button">${MC[oggi] ? 'Modifica le ore di oggi' : '+ Ore di oggi'}</button>` : ''}</div></div>`;
   if(!giorni.length) h += `<div class="cr-vuoto">Questo mese non è ancora cominciato.</div>`;
   else h += `<div class="mc-list">${giorni.map(d => { const r = MC[d], m = minGiorno(r), dt = parse(d);
     return `<button type="button" class="mc-r${r ? '' : ' vuoto'}${d === oggi ? ' oggi' : ''}" data-mc="${d}"><span class="d">${esc(fGiornoBreve.format(dt))}<b>${dt.getDate()}</b></span>
@@ -1806,6 +1806,14 @@ $('v-marcature').addEventListener('click', async e => {
   const per = e.target.closest('[data-per]');
   if(per){ if(calLevel === 'y'){ month = per.dataset.per; calLevel = 'm'; } else { month = per.dataset.per + '-' + (per.dataset.per === TODAY().slice(0, 4) ? TODAY().slice(5, 7) : '12'); calLevel = 'y'; } render(); return; }
   if(e.target.closest('#mcOggi')) return apriMc(TODAY());
+  if(e.target.closest('#mcPdf')){
+    // Lo script Google (ogni 5 minuti) prepara il PDF delle ore del mese e lo manda alla mail di chi lo chiede.
+    const nomeMese = fMonth.format(parse(month + '-01')), k = 'bar-mc-pdf-' + month;
+    if(Date.now() - Number(lsGet(k) || 0) < 10 * 60000) return toast(`Il PDF di ${nomeMese} è già stato chiesto: arriva entro qualche minuto.`);
+    try{ await backend.pdfMc(month); lsSet(k, String(Date.now())); toast(`Entro qualche minuto ti arriva una mail (${me?.email || ''}) con il PDF di ${nomeMese}.`); }
+    catch(er){ toast('Richiesta non inviata: ' + (er.message || 'riprova')); }
+    return;
+  }
   const b = e.target.closest('[data-mc]'); if(b) apriMc(b.dataset.mc);
 });
 $('mcAnnulla').onclick = () => $('dlgMc').close();
@@ -3179,6 +3187,7 @@ function startDemo(){
   Object.assign(backend, {
     setMc: async (d, r) => { MC = { ...MC, [d]: r }; storeMc(); },
     delMc: async d => { const n = { ...MC }; delete n[d]; MC = n; storeMc(); },
+    pdfMc: async () => {},
   });
   gate(null);
   // ?prova&resp = come una responsabile, ?prova&dip = come un dipendente
@@ -3248,6 +3257,7 @@ async function startFirebase(){
       setHome: l => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'barra_' + auth.currentUser.uid), { home: l, aggiornato: new Date().toISOString(), da: auth.currentUser.email }, { merge: true })),
       setMc: (d, r) => run(S.setDoc(S.doc(db, 'bar_marcature', auth.currentUser.email.toLowerCase(), 'giorni', d), { ...r, aggiornato: new Date().toISOString() })),
       delMc: d => run(S.deleteDoc(S.doc(db, 'bar_marcature', auth.currentUser.email.toLowerCase(), 'giorni', d))),
+      pdfMc: mese => run(S.addDoc(S.collection(db, 'bar_marcature', auth.currentUser.email.toLowerCase(), 'richieste_pdf'), { mese, creata: new Date().toISOString() })),
       setIva: n => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'iva'), { aliquota: n, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
       setPromemoria: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_fatture'), { ...p, da: auth.currentUser.email })),
       setScadenze: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_scadenze'), p)),
@@ -3407,7 +3417,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v64';
+const APP_VER = 'bar-v65';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
