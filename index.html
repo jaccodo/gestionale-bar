@@ -565,7 +565,7 @@ body.lim .solo-pieno{display:none!important}
 <dialog id="dlgHome">
   <form class="sheet" method="dialog" novalidate>
     <h2 style="text-transform:none">Ordine della Home</h2>
-    <p class="sub" style="margin:-8px 0 12px">Sposta le sezioni con le frecce: in alto quelle che usi di più. Vale solo per il tuo account.</p>
+    <p class="sub" style="margin:-8px 0 12px">Sposta le sezioni con le frecce: in alto quelle che usi di più. <span id="homeVale">Vale solo per il tuo account.</span></p>
     <ul class="ord-list" id="homeOrd"></ul>
     <p class="err" id="homeErr" hidden></p>
     <div class="actions" style="margin-top:14px"><button class="btn danger" id="homeReset" type="button">Ordine iniziale</button><div class="r"><button class="btn ghost" id="homeAnnulla" type="button">Annulla</button><button class="btn" id="homeSalva" type="button">Salva</button></div></div>
@@ -1512,7 +1512,10 @@ const SEZ = [
 // Ordine dei riquadri della Home, scelto da ogni socio: bar_impostazioni/barra_<uid>, campo home.
 // Le sezioni nuove (non ancora nell'ordine salvato) vanno in fondo.
 let HOME_ORD = (() => { try{ const h = JSON.parse(lsGet('bar-home') || 'null'); if(Array.isArray(h)) return h; }catch(e){} return []; })();
-const sezOrdinate = () => [...HOME_ORD.map(v => SEZ.find(x => x.v === v)).filter(Boolean), ...SEZ.filter(x => !HOME_ORD.includes(x.v))];
+// Dipendenti e responsabili: il loro ordine resta su questo dispositivo (chiave a parte, non si mescola con quello dei soci).
+let HOME_STAFF = (() => { try{ const h = JSON.parse(lsGet('bar-home-staff') || 'null'); if(Array.isArray(h)) return h; }catch(e){} return []; })();
+const sezOrdinate = () => { const o = STAFF ? HOME_STAFF : HOME_ORD;
+  return [...o.map(v => SEZ.find(x => x.v === v)).filter(Boolean), ...SEZ.filter(x => !o.includes(x.v))]; };
 function aggiornaHome(l){
   HOME_ORD = Array.isArray(l) ? l.filter(v => SEZ.some(x => x.v === v)) : [];
   lsSet('bar-home', JSON.stringify(HOME_ORD));
@@ -1524,7 +1527,9 @@ function disegnaOrdine(){
     return `<li class="${v === homeMosso ? 'mosso' : ''}"${x.a2 ? ' data-solo-pieno' : ''}><span class="n">${i + 1}</span>${svg(v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b>
       <button type="button" data-su="${v}" aria-label="Sposta su ${esc(x.nome)}"${i === 0 ? ' disabled' : ''}>↑</button><button type="button" data-giu="${v}" aria-label="Sposta giù ${esc(x.nome)}"${i === homeSel.length - 1 ? ' disabled' : ''}>↓</button></li>`; }).join('');
 }
-function apriHome(){ homeSel = sezOrdinate().map(x => x.v); homeMosso = ''; $('homeErr').hidden = true; disegnaOrdine(); $('dlgHome').showModal(); }
+// Dipendenti e responsabili vedono solo le loro sezioni; il loro ordine resta su questo dispositivo.
+const sezMie = () => sezOrdinate().filter(x => !STAFF || STAFF.includes(x.v));
+function apriHome(){ homeSel = sezMie().map(x => x.v); homeMosso = ''; $('homeVale').textContent = STAFF ? 'Vale su questo telefono.' : 'Vale solo per il tuo account.'; $('homeErr').hidden = true; disegnaOrdine(); $('dlgHome').showModal(); }
 $('homeOrd').addEventListener('click', e => {
   const b = e.target.closest('[data-su],[data-giu]'); if(!b || b.disabled) return;
   const v = b.dataset.su || b.dataset.giu, i = homeSel.indexOf(v), j = b.dataset.su ? i - 1 : i + 1;
@@ -1532,12 +1537,14 @@ $('homeOrd').addEventListener('click', e => {
   [homeSel[i], homeSel[j]] = [homeSel[j], homeSel[i]]; homeMosso = v; disegnaOrdine();
   $('homeOrd').querySelector(`[data-${b.dataset.su ? 'su' : 'giu'}="${v}"]`)?.focus();
 });
-$('homeReset').onclick = () => { homeSel = SEZ.map(x => x.v); homeMosso = ''; disegnaOrdine(); };
+$('homeReset').onclick = () => { homeSel = SEZ.filter(x => !STAFF || STAFF.includes(x.v)).map(x => x.v); homeMosso = ''; disegnaOrdine(); };
 $('homeAnnulla').onclick = () => $('dlgHome').close();
 $('dlgHome').addEventListener('click', e => { if(e.target === $('dlgHome')) $('dlgHome').close(); });
 $('homeSalva').onclick = async () => {
   const nuova = [...homeSel];
-  try{ await backend.setHome(nuova); aggiornaHome(nuova); $('dlgHome').close(); toast('Ordine della Home salvato'); }
+  try{
+    if(STAFF){ HOME_STAFF = nuova; lsSet('bar-home-staff', JSON.stringify(nuova)); render(); disegnaBarra(); }
+    else{ await backend.setHome(nuova); aggiornaHome(nuova); } $('dlgHome').close(); toast('Ordine della Home salvato'); }
   catch(er){ $('homeErr').textContent = 'Non riuscito: ' + (er.message || 'riprova'); $('homeErr').hidden = false; }
 };
 // Sezioni della barra in basso (oltre a Home), scelte da ogni socio: bar_impostazioni/barra_<uid>.
@@ -1560,7 +1567,7 @@ function renderHome(){
   const riga = STAFF ? '' : hasInc(g) ? `Oggi: ${eur(LIM ? (g.incasso1 || 0) : tot(g))} di incassi.` : 'Oggi non ci sono ancora incassi segnati.';
   $('v-home').innerHTML = `<p class="home-hi">${saluto}${nome ? ' ' + esc(nome) : ''} · ${esc(fLong.format(parse(oggi)))}. ${riga}</p>
     <div class="home-grid">${sezOrdinate().filter(x => !STAFF || STAFF.includes(x.v)).map(x => `<button type="button" class="hcard" data-vai="${x.v}"${x.a2 ? ' data-solo-pieno' : ''}>${svg(x.v)}<b>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</b><span class="s">${x.sub}</span></button>`).join('')}</div>
-    ${STAFF ? '' : `<div class="home-links"><button type="button" class="home-pers" id="homeApri">Riordina la Home</button><button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button></div>`}`;
+    <div class="home-links"><button type="button" class="home-pers" id="homeApri">${STAFF ? 'Sposta le sezioni' : 'Riordina la Home'}</button>${STAFF ? '' : '<button type="button" class="home-pers" id="barraApri">Personalizza la barra in basso</button>'}</div>`;
 }
 $('v-home').addEventListener('click', e => {
   if(e.target.closest('#barraApri')) return apriBarra();
@@ -3252,7 +3259,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v60';
+const APP_VER = 'bar-v61';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
