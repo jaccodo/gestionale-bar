@@ -2661,12 +2661,15 @@ function vediDay(d){
   const righe = [riga('<span class="dot" style="background:var(--i1)"></span>Incasso1', g.incasso1)];
   if(!LIM){
     righe.push(riga('<span class="p2">Incasso2</span>', g.incasso2));
-    if(g.mattina != null){ righe.push(riga('Mattina', g.mattina)); righe.push(riga('Pomeriggio', Math.max(0, tot(g) - g.mattina))); }
+    if(g.mattina != null){ righe.push(riga('Mattina', g.mattina)); if(hasInc(g)) righe.push(riga('Pomeriggio', Math.max(0, tot(g) - g.mattina))); }
   }
   if(hasInc(g)) righe.push(riga(LIM ? 'Totale' : 'Totale giornata', t || 0, 'tot'));
   const nota = (g.note || '').trim();
   $('vTitle').textContent = fLong.format(parse(d));
-  $('vCorpo').innerHTML = (hasInc(g) ? `<div class="vedi">${righe.join('')}</div>` : '<p class="sub" style="margin:0 0 14px">Nessun incasso segnato.</p>')
+  const soloMattina = !hasInc(g) && !LIM && g.mattina != null;   // mattina segnata, incassi ancora da mettere
+  $('vCorpo').innerHTML = (hasInc(g) ? `<div class="vedi">${righe.join('')}</div>`
+      : soloMattina ? `<div class="vedi">${riga('Mattina', g.mattina)}</div><p class="sub" style="margin:0 0 14px">Incassi della giornata ancora da segnare.</p>`
+      : '<p class="sub" style="margin:0 0 14px">Nessun incasso segnato.</p>')
     + (nota ? `<div class="vedi-nota"><h4>Note</h4>${esc(nota)}</div>` : '');
   $('dlgVedi').showModal();
 }
@@ -2711,8 +2714,8 @@ $('dayForm').addEventListener('submit', async e => {
   if(LIM){ const g0 = G[editing] || {}; f.incasso2 = g0.incasso2 ?? null; f.mattina = g0.mattina ?? null; }
   const err = m => { $('fErr').textContent = m; $('fErr').hidden = false; };
   if([f.incasso1, f.mattina, f.incasso2].some(v => Number.isNaN(v))) return err('Controlla gli importi: scrivi solo numeri, per esempio 1250,50.');
-  if(f.mattina != null && f.incasso1 == null && f.incasso2 == null) return err('Il parziale mattina va con gli incassi della giornata.');
-  if(f.mattina != null && f.mattina > (f.incasso1 || 0) + (f.incasso2 || 0)) return err('Il parziale mattina non può superare il totale dei due incassi.');
+  // La mattina si può segnare anche prima degli incassi (si aggiungono dopo); il controllo sul totale vale solo quando ci sono.
+  if(f.mattina != null && (f.incasso1 != null || f.incasso2 != null) && f.mattina > (f.incasso1 || 0) + (f.incasso2 || 0)) return err('Il parziale mattina non può superare il totale dei due incassi.');
   $('fSave').disabled = true;
   try{
     if(!hasData(f)) await backend.remove(editing);
@@ -3419,7 +3422,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v69';
+const APP_VER = 'bar-v70';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
