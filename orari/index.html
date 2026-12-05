@@ -85,7 +85,7 @@ main .wrap{padding-block:14px 60px}
 .c .n{font-weight:700;font-size:.85rem;width:24px;height:24px;display:grid;place-items:center;border-radius:50%}
 .c.dom .n,.c.fes .n{color:var(--hol)}
 .c.oggi .n{background:var(--accent);color:var(--on-accent)}
-/* Mese ripetuto in grande sotto il calendario dei Turni (per ora solo per Lorenzo, che sul suo iPhone non lo vedeva in alto). */
+/* Mese ripetuto in grande sotto il calendario dei Turni (per Lorenzo, Alice e Kelly, che sul loro iPhone non lo vedono in alto). */
 .mese-sotto{margin:10px 0 4px;padding:10px 14px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:1.25rem;text-align:center;text-transform:capitalize}
 .c .fl{font-size:.62rem;font-weight:700;color:var(--hol);line-height:1.1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .c .bs{display:flex;flex-wrap:wrap;gap:2px}
@@ -483,9 +483,10 @@ const persOrd = () => [...PERS].sort((a, b) => (a.ordine ?? 99) - (b.ordine ?? 9
 const attiviTurni = () => persOrd().filter(p => p.attivo !== false);
 const attivi = () => attiviTurni().filter(p => !p.soloTurni);
 const nomeDi = pid => PERS.find(p => p.id === pid)?.nome || pid;
-// Mese in grande sotto il calendario dei Turni: per Lorenzo Morelli (su questo telefono si accende anche con ferie-mese-sotto = 1).
+// Mese in grande sotto il calendario dei Turni: per Lorenzo, Alice e Kelly, che hanno l'iPhone (su questo telefono si accende anche con ferie-mese-sotto = 1).
+const MESE_SOTTO_NOMI = /^(lorenzo morelli|alice lucchi|kelly sapign[ai])$/;
 const meseSotto = () => { try{ if(localStorage.getItem('ferie-mese-sotto') === '1') return true; }catch(e){}
-  return !!mioPid && String(nomeDi(mioPid)).toLowerCase().replace(/\s+/g, ' ').trim() === 'lorenzo morelli'; };
+  return !!mioPid && String(nomeDi(mioPid)).toLowerCase().replace(/\s+/g, ' ').trim().match(MESE_SOTTO_NOMI); };
 const giorniDi = pref => Object.keys(G).filter(d => d.startsWith(pref)).sort();
 // Persone da mostrare in un periodo: quelle attive + quelle tolte che hanno dati nel periodo.
 function persPeriodo(pref){
