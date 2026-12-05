@@ -1234,6 +1234,8 @@ $('tBody').addEventListener('change', e => {
 });
 // Inserisci / Conferma: per ogni giorno e persona, se la bozza è diversa dall'orario standard diventa un turno cambiato,
 // altrimenti il cambio (se c'era) si toglie. Poi PDF per mail e messaggio per WhatsApp.
+// Avviso ai dipendenti per ogni cambio di orario fatto dai titolari (mai bloccante: se non riesce, il cambio resta).
+async function avvisaDip(dal, al){ try{ await backend.addAvviso({ id: Date.now().toString(36), dal, al, quando: Date.now() }); }catch(e){} }
 async function inserisci(){
   const gg = giorniTra(TMP.dal, TMP.al), set = [], del = [], righe = [];
   for(const d of gg){
@@ -1258,8 +1260,8 @@ async function inserisci(){
   if(!confirm(`${verbo} i turni dal ${dataL(TMP.dal)} al ${dataL(TMP.al)}?\n${set.filter(x => !x[1].std).length} orari diversi dal solito. I turni già presenti in quei giorni vengono sostituiti e il PDF arriva per mail.`)) return;
   try{
     await backend.batchMod(set, del);
-    // Orari per le ferie di qualcuno: i dipendenti, aprendo l'app, vedono l'avviso "Orari aggiornati per …".
-    if(TMP.tipo === 'cop') try{ await backend.addAvviso({ id: Date.now().toString(36), dal: TMP.dal, al: TMP.al, quando: Date.now() }); }catch(e){}
+    // Orari cambiati (copertura ferie o modifica orari): i dipendenti, aprendo l'app, vedono "Orari aggiornati per …".
+    await avvisaDip(TMP.dal, TMP.al);
     const u = { titolo: TMP.nome, dal: TMP.dal, al: TMP.al, righe, mail: true };
     try{ await backend.addInvio({ tipo: TMP.tipo, titolo: TMP.nome, dal: TMP.dal, al: TMP.al, ...(TMP.pid ? { pid: TMP.pid } : {}) }); }catch(e){ u.mail = false; }
     ultimoInvio = u; TMP = null; salvaTmp(); render(); scrollTo({ top: 0 });
@@ -1303,13 +1305,13 @@ $('mForm').onsubmit = async e => {
   if(!d || !pid) return toast('Scegli giorno e dipendente');
   if(!c) return toast('Metti almeno un orario, oppure Riposo');
   if(incompleto(c)) return toast('Manca un orario (entrata o uscita)');
-  try{ await backend.saveMod(d + '_' + pid, { data: d, pid, ...c }); $('dlgM').close(); toast('Modifica salvata'); if($('dlgT').open) disegnaTurni(); }
+  try{ await backend.saveMod(d + '_' + pid, { data: d, pid, ...c }); avvisaDip(d, d); $('dlgM').close(); toast('Modifica salvata'); if($('dlgT').open) disegnaTurni(); }
   catch(err){ toast('Non salvato: ' + err.message); }
 };
 $('mDel').onclick = async () => {
   const id = $('mData').value + '_' + $('mPers').value;
   if(!confirm('Togliere la modifica? Per quel giorno torna l\'orario standard.')) return;
-  try{ await backend.removeMod(id); $('dlgM').close(); toast('Modifica tolta'); if($('dlgT').open) disegnaTurni(); }
+  try{ await backend.removeMod(id); avvisaDip($('mData').value, $('mData').value); $('dlgM').close(); toast('Modifica tolta'); if($('dlgT').open) disegnaTurni(); }
   catch(err){ toast('Non riuscito: ' + err.message); }
 };
 $('dlgM').addEventListener('click', e => { if(e.target === $('dlgM')) $('dlgM').close(); });
