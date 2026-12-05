@@ -3521,7 +3521,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v77';
+const APP_VER = 'bar-v78';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

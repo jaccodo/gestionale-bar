@@ -825,7 +825,7 @@ function disegnaGiorno(){
   const d = aperto;
   $('dPers').innerHTML = personeGiorno(d).map(p => {
     const r = bozza[p.id] || {}, s = r.s || '', senza = SENZA_ORE.has(s), o = oreRec(r);
-    const turno = (lab, e, u) => `<div class="turno"><span>${lab}</span><input type="time" step="300" data-f="${e}" value="${esc(r[e] || '')}" aria-label="${lab} entrata"><span>→</span><input type="time" step="300" data-f="${u}" value="${esc(r[u] || '')}" aria-label="${lab} uscita"><button type="button" class="x" data-clr="${e},${u}" aria-label="Cancella ${lab}">✕</button></div>`;
+    const turno = (lab, e, u) => `<div class="turno"><span>${lab}</span><input class="ora" type="text" inputmode="numeric" list="oreLista" maxlength="5" placeholder="--:--" autocomplete="off" spellcheck="false" data-f="${e}" value="${esc(r[e] || '')}" aria-label="${lab} entrata"><span>→</span><input class="ora" type="text" inputmode="numeric" list="oreLista" maxlength="5" placeholder="--:--" autocomplete="off" spellcheck="false" data-f="${u}" value="${esc(r[u] || '')}" aria-label="${lab} uscita"><button type="button" class="x" data-clr="${e},${u}" aria-label="Cancella ${lab}">✕</button></div>`;
     const inc = (r.me && !r.mu) || (!r.me && r.mu) || (r.pe && !r.pu) || (!r.pe && r.pu);
     return `<div class="pers" data-pid="${esc(p.id)}"><div class="ph"><span>${esc(p.nome)}</span><span class="o">${o ? hm(o) + ' h' : ''}</span></div>
       <div class="chips">${STATI.map(x => `<button type="button" class="chip" data-s="${x.id}" aria-pressed="${s === x.id || (!s && x.id === 'L' && o > 0)}" style="${s === x.id || (!s && x.id === 'L' && o > 0) ? `background:${x.col}` : ''}">${x.nome}</button>`).join('')}</div>
@@ -849,12 +849,44 @@ $('dPers').addEventListener('click', e => {
   const x = e.target.closest('[data-clr]');
   if(x){ x.dataset.clr.split(',').forEach(k => delete r[k]); disegnaGiorno(); }
 });
+/* Orari scritti a mano: un campo di testo (si digita liberamente, "830", "8.30", "8:30" o "8" vanno bene) con l'elenco delle
+   mezz'ore. Prima era un campo "ora" del browser: ogni cifra cambiava il valore, il foglio si ridisegnava e "30" diventava "03". */
+const ORE_LISTA = [];
+for(let i = 10; i < 58; i++){ const m = i * 30 % 1440; ORE_LISTA.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); }
+document.body.insertAdjacentHTML('beforeend', `<datalist id="oreLista">${ORE_LISTA.map(o => `<option value="${o}">`).join('')}</datalist>`);
+function normOra(v){
+  v = String(v || '').trim().replace(/[.,;h ]/g, ':'); if(!v) return '';
+  let h, m, x;
+  if((x = v.match(/^(\d{1,2}):(\d{1,2})$/))){ h = +x[1]; m = +(x[2].length === 1 ? x[2] + '0' : x[2]); }
+  else if(/^\d{1,4}$/.test(v)){ if(v.length <= 2){ h = +v; m = 0; } else if(v.length === 3){ h = +v[0]; m = +v.slice(1); } else { h = +v.slice(0, 2); m = +v.slice(2); } }
+  else return null;
+  if(h === 24 && m === 0) h = 0;
+  if(h > 23 || m > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+// Prima di tutti gli altri: l'orario scritto diventa sempre HH:MM (o si svuota se non ha senso).
+document.addEventListener('change', e => {
+  const el = e.target; if(!el.classList?.contains('ora')) return;
+  const n = normOra(el.value);
+  if(n === null){ toast('Orario non valido: scrivi ad esempio 8:30'); el.value = ''; } else el.value = n;
+}, true);
+// Toccando un orario già scritto lo si seleziona tutto: scrivendo si sostituisce, senza doverlo cancellare.
+document.addEventListener('focusin', e => { if(e.target.classList?.contains('ora')) setTimeout(() => e.target.select(), 0); });
+// Ridisegnare dopo un orario senza perdere il campo in cui si è passati (Tab o tocco sul campo dopo).
+const chiaveEl = el => { const k = []; for(let n = el; n && n !== document.body; n = n.parentElement) k.push(Object.entries(n.dataset || {}).join('|')); return k.join('/'); };
+function tieniFocus(fn){
+  setTimeout(() => {
+    const a = document.activeElement, k = a && a.matches?.('input,select,textarea') ? chiaveEl(a) : null;
+    fn();
+    if(k){ const n = [...document.querySelectorAll('input,select,textarea')].find(x => chiaveEl(x) === k); if(n && n !== document.activeElement){ n.focus(); n.select?.(); } }
+  }, 0);
+}
 $('dPers').addEventListener('change', e => {
   const el = e.target.closest('[data-f]'); if(!el) return;
   const pid = el.closest('.pers').dataset.pid, r = bozza[pid] = { ...(bozza[pid] || {}) }, k = el.dataset.f;
   let v = el.value.trim(); if(k === 'po') v = v.replace(',', '.');
   if(v === '') delete r[k]; else r[k] = k === 'po' ? (Number(v) || 0) : v;
-  if(['me', 'mu', 'pe', 'pu'].includes(k)) disegnaGiorno();
+  if(['me', 'mu', 'pe', 'pu'].includes(k)) tieniFocus(disegnaGiorno);
 });
 function riempi(d){
   aperto = d;
@@ -932,7 +964,7 @@ const testoT = t => { const k = tipoT(t); return !k ? 'Non previsto' : k === 'R'
 const oreT = t => !t || assente(t) ? 0 : dur(t.me, t.mu) + dur(t.pe, t.pu);
 const tagT = t => { const k = tipoT(t); return k ? `<span class="tag" style="background:${TIPI[k].col}">${TIPI[k].corto}</span>` : '<span class="tag" style="background:var(--line);color:var(--muted)">—</span>'; };
 // Riga Mattina/Pomeriggio con entrata → uscita (usata in Orari standard e Modifiche).
-const turnoHtml = (r, lab, e, u) => `<div class="turno"><span>${lab}</span><input type="time" step="300" data-f="${e}" value="${esc(r[e] || '')}" aria-label="${lab} entrata"><span>→</span><input type="time" step="300" data-f="${u}" value="${esc(r[u] || '')}" aria-label="${lab} uscita"><button type="button" class="x" data-clr="${e},${u}" aria-label="Cancella ${lab}">✕</button></div>`;
+const turnoHtml = (r, lab, e, u) => `<div class="turno"><span>${lab}</span><input class="ora" type="text" inputmode="numeric" list="oreLista" maxlength="5" placeholder="--:--" autocomplete="off" spellcheck="false" data-f="${e}" value="${esc(r[e] || '')}" aria-label="${lab} entrata"><span>→</span><input class="ora" type="text" inputmode="numeric" list="oreLista" maxlength="5" placeholder="--:--" autocomplete="off" spellcheck="false" data-f="${u}" value="${esc(r[u] || '')}" aria-label="${lab} uscita"><button type="button" class="x" data-clr="${e},${u}" aria-label="Cancella ${lab}">✕</button></div>`;
 // Scelta Lavora / Riposo (/ Ferie): il valore va nell'attributo attr ('' = lavora).
 const chipsT = (s, attr, conFerie) => `<div class="chips">${[['', 'Lavora', 'var(--sL)'], ['R', 'Riposo', 'var(--sR)'], ...(conFerie ? [['F', 'Ferie', 'var(--sF)']] : [])]
   .map(([v, l, c]) => { const on = (s || '') === v; return `<button type="button" class="chip" ${attr}="${v}" aria-pressed="${on}" style="${on ? 'background:' + c : ''}">${l}</button>`; }).join('')}</div>`;
@@ -1062,7 +1094,7 @@ function legaStd(){
     const el = e.target.closest('[data-f]'); if(!el) return; const p = el.closest('[data-g]');
     const g = bozzaStd.g[p.dataset.g] = { ...(bozzaStd.g[p.dataset.g] || {}) }; delete g.s;
     if(el.value) g[el.dataset.f] = el.value; else delete g[el.dataset.f];
-    render();
+    tieniFocus(render);
   };
   $('stdDa').onchange = e => { const da = e.target.value; if(!da) return; bozzaStd.g = JSON.parse(JSON.stringify(settDi(bozzaStd.fonte, da) || {})); toast('Copiati gli orari di ' + nomeDi(da) + ': controlla e salva'); render(); };
   $('stdSalva').onclick = async () => {
@@ -1198,7 +1230,7 @@ $('tBody').addEventListener('change', e => {
   const el = e.target.closest('[data-f]'); if(!el) return;
   const [, , r] = tmpRec(el); delete r.s;
   if(el.value) r[el.dataset.f] = el.value; else delete r[el.dataset.f];
-  salvaTmp(); disegnaTmpGiorno();
+  salvaTmp(); tieniFocus(disegnaTmpGiorno);
 });
 // Inserisci / Conferma: per ogni giorno e persona, se la bozza è diversa dall'orario standard diventa un turno cambiato,
 // altrimenti il cambio (se c'era) si toglie. Poi PDF per mail e messaggio per WhatsApp.
