@@ -713,6 +713,14 @@ body.lim .solo-pieno{display:none!important}
   </form>
 </dialog>
 
+<dialog id="dlgAvv">
+  <form class="sheet" method="dialog" novalidate>
+    <h2 style="text-transform:none">Orari aggiornati</h2>
+    <div id="avvTxt" style="margin:0 0 16px"></div>
+    <div class="actions"><button class="btn ghost" id="avvOk" type="button">OK</button><button class="btn" id="avvVedi" type="button">Vedi i turni</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlgCr">
   <form class="sheet" id="crForm" method="dialog" novalidate>
     <h2 id="crTit" style="text-transform:none">Nuova criticità</h2>
@@ -1877,6 +1885,24 @@ $('mcDel').onclick = async () => {
 
 // Accesso di dipendenti e responsabili: niente password dell'app (non vedono i conti), solo le loro sezioni:
 // Ferie e Orari per chi è tra i dipendenti di quelle sezioni, Criticità per le responsabili.
+/* Avvisi ai dipendenti: quando i titolari confermano gli orari per le ferie di qualcuno (Orari temporanei → Copertura ferie),
+   chi apre l'app vede "Orari aggiornati per il periodo …". Visti = data dell'ultimo avviso letto, su questo dispositivo. */
+const fGM = new Intl.DateTimeFormat('it-IT', { day:'numeric', month:'long' });
+let avvMax = 0;
+function mostraAvvisi(l){
+  if(!STAFF || !STAFF.includes('orari') || !Array.isArray(l)) return;
+  const visti = Number(lsGet('bar-avvisi-orari') || 0), oggi = TODAY();
+  const nuovi = l.filter(a => a && a.dal && a.al && (a.quando || 0) > visti && a.al >= oggi).sort((a, b) => a.dal < b.dal ? -1 : 1);
+  if(!nuovi.length) return;
+  avvMax = Math.max(...nuovi.map(a => a.quando || 0));
+  const per = a => a.dal === a.al ? fGM.format(parse(a.dal)) : `${fGM.format(parse(a.dal))} – ${fGM.format(parse(a.al))}`;
+  $('avvTxt').innerHTML = nuovi.map(a => `<p style="margin:0 0 6px">Orari aggiornati per il periodo <b>${esc(per(a))}</b>.</p>`).join('');
+  if(!$('dlgAvv').open) $('dlgAvv').showModal();
+}
+$('dlgAvv').addEventListener('close', () => { if(avvMax) lsSet('bar-avvisi-orari', String(avvMax)); });
+$('avvOk').onclick = () => $('dlgAvv').close();
+$('avvVedi').onclick = () => { $('dlgAvv').close(); calLevel = 'm'; setView('orari'); };
+
 function signedInStaff(u, sezioni){
   me = u; STAFF = sezioni; RESP = sezioni.includes('criticita'); LIM = false; sbloccato = true;
   view = sezioni.length > 1 ? 'home' : sezioni[0]; calLevel = 'm'; month = TODAY().slice(0, 7);
@@ -1884,6 +1910,7 @@ function signedInStaff(u, sezioni){
   $('acct').textContent = (u.nome || u.email || '?').charAt(0).toUpperCase();
   $('m-email').textContent = u.email;
   gate(null); render();
+  if(DEMO && sezioni.includes('orari')) try{ mostraAvvisi(JSON.parse(localStorage.getItem('bar-prova-avvisi') || '[]')); }catch(e){}
 }
 
 /* ---------- fatture (Incasso1) ---------- */
@@ -3365,7 +3392,7 @@ async function startFirebase(){
     A.onAuthStateChanged(auth, user => {
       if(unsub){ unsub(); unsub = null; }
       unsubs.forEach(u => u()); unsubs = [];
-      for(const d of ['dlgVedi','dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgCat','dlgCr','dlgMc','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
+      for(const d of ['dlgVedi','dlg','dlgSp','dlgTip','dlgSt','dlgPers','dlgFt','dlgFtEd','dlgProm','dlgAvv','dlgCat','dlgCr','dlgMc','dlgScad','dlgHome','dlgBarra']) if($(d).open) $(d).close();
       if(!user){ me = null; G = {}; SP = []; TIPI = {}; ST = {}; PERS = []; FT = []; CATF = {}; CR = []; MC = {}; mcCaricate = false; RESP = false; STAFF = null; crCaricate = false; document.body.classList.remove('staff', 'staff1'); rsOpen = false; gate('login'); return; }
       gate('loading', 'Carico gli incassi…');
       // Criticità: dal server solo le recenti (ultimi due mesi), dalla copia sul dispositivo tutte.
@@ -3412,6 +3439,8 @@ async function startFirebase(){
           if(!lsGet(KT)) S.getDocs(mcCol).then(() => lsSet(KT, '1')).catch(() => {});
         }
         signedInStaff({ email: user.email, nome: user.displayName }, r);
+        // Avvisi "Orari aggiornati": sono nel documento degli orari standard, che i dipendenti possono leggere.
+        if(r.includes('orari')) unsubs.push(S.onSnapshot(S.doc(db, 'bar_orari_standard', 'settimana'), d => mostraAvvisi(d.data()?.avvisi), () => {}));
       };
       let salvato = null; try{ salvato = JSON.parse(lsGet(KEY_RUOLO) || 'null'); }catch(e){}
       if(salvato){
@@ -3492,7 +3521,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v76';
+const APP_VER = 'bar-v77';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

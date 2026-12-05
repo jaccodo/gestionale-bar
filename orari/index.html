@@ -1226,6 +1226,8 @@ async function inserisci(){
   if(!confirm(`${verbo} i turni dal ${dataL(TMP.dal)} al ${dataL(TMP.al)}?\n${set.filter(x => !x[1].std).length} orari diversi dal solito. I turni già presenti in quei giorni vengono sostituiti e il PDF arriva per mail.`)) return;
   try{
     await backend.batchMod(set, del);
+    // Orari per le ferie di qualcuno: i dipendenti, aprendo l'app, vedono l'avviso "Orari aggiornati per …".
+    if(TMP.tipo === 'cop') try{ await backend.addAvviso({ id: Date.now().toString(36), dal: TMP.dal, al: TMP.al, quando: Date.now() }); }catch(e){}
     const u = { titolo: TMP.nome, dal: TMP.dal, al: TMP.al, righe, mail: true };
     try{ await backend.addInvio({ tipo: TMP.tipo, titolo: TMP.nome, dal: TMP.dal, al: TMP.al, ...(TMP.pid ? { pid: TMP.pid } : {}) }); }catch(e){ u.mail = false; }
     ultimoInvio = u; TMP = null; salvaTmp(); render(); scrollTo({ top: 0 });
@@ -1359,6 +1361,7 @@ function startDemo(){
     batchMod: async (set, del) => { const c = { ...MOD }; set.forEach(([id, m]) => c[id] = m); del.forEach(id => delete c[id]); MOD = c; store(); render(); },
     saveCop: async (id, o) => { COP = { ...COP, [id]: o }; store(); render(); },
     addInvio: async () => {},
+    addAvviso: async a => { try{ const l = JSON.parse(localStorage.getItem('bar-prova-avvisi') || '[]').slice(-19); l.push(a); localStorage.setItem('bar-prova-avvisi', JSON.stringify(l)); }catch(e){} },
     logout: async () => { try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY_TMP); }catch(e){} location.href = location.pathname; },
   };
   $('notice').innerHTML = `<div class="banner">Simulazione${ruolo === 'dip' ? ' (vista di un dipendente)' : ''}: orari inventati, solo in questo browser, il database vero non viene toccato. "Esci" dal menu in alto a destra chiude la simulazione.</div>`;
@@ -1429,6 +1432,8 @@ async function startFirebase(){
       },
       saveCop: (id, o) => run(S.setDoc(S.doc(colC, id), { ...o, aggiornato: S.serverTimestamp() })),
       // Richiesta del PDF dei turni per mail: la prende Orari.gs (ogni 5 minuti), manda il PDF e cancella la richiesta.
+      // Avvisi per i dipendenti (ultimi 20) nel documento degli orari standard, che loro già leggono (niente regole nuove).
+      addAvviso: async a => { const d = await S.getDoc(docStd); const l = (d.data()?.avvisi || []).slice(-19); l.push(a); return run(S.setDoc(docStd, { avvisi: l }, { merge: true })); },
       addInvio: o => run(S.addDoc(S.collection(db, 'bar_orari_invii'), { ...o, creato: S.serverTimestamp(), da: auth.currentUser.email })),
       logout: () => A.signOut(auth),
     };
