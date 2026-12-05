@@ -540,7 +540,7 @@ body.staff1 main{padding-bottom:24px}
 .gate .pw-row{display:flex;gap:8px;justify-content:center;margin-top:10px}
 .gate .mail-alt{margin-top:18px}
 .gate .linkbtn{background:none;border:0;padding:6px;color:var(--band-fg);text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:.92rem;cursor:pointer}
-.gate #mailForm{margin-top:14px}
+.gate #mailForm,.gate #linkForm{margin-top:14px}
 .gate #mailOk{color:var(--band-fg);margin-top:14px;line-height:1.45}
 .gate .btn.ghost{background:transparent;color:var(--band-fg)}
 /* Vista ridotta: sparisce tutto ciò che riguarda l'attività 2 (pallino) e mattina/pomeriggio. */
@@ -877,6 +877,14 @@ body.lim .solo-pieno{display:none!important}
       <div class="pw-row"><button class="btn" id="mailInvia" type="submit">Mandami il link</button></div>
     </form>
     <p id="mailOk" hidden></p>
+    <!-- Su iPhone il link della mail si apre in Safari o nell'app Gmail, non nell'icona sulla Home: chi usa l'icona incolla qui
+         il link (tenendo premuto il pulsante nella mail → Copia link) ed entra direttamente nell'icona, dove poi resta. -->
+    <form id="linkForm" hidden novalidate>
+      <p>Usi l'icona sulla schermata Home? Nella mail tieni premuto il pulsante del link, scegli <b>Copia link</b> e incollalo qui: entri qui e resti dentro.</p>
+      <input type="url" id="linkIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link della mail" placeholder="Incolla qui il link della mail">
+      <div class="pw-row"><button class="btn" id="linkEntra" type="submit">Entra</button></div>
+    </form>
+    <p class="mail-alt" id="linkAlt" hidden><button class="linkbtn" id="linkBtn" type="button">Ho già il link nella mail</button></p>
     <p class="err" id="gate-login-err" hidden></p>
   </div>
   <div id="gate-denied" hidden>
@@ -3361,6 +3369,20 @@ async function startFirebase(){
     // Accesso con link via email (per chi non ha Google): si scrive la mail, arriva un link, toccandolo si entra.
     const KMAIL = 'bar-mail-accesso';
     const mailErr = t => { $('gate-login-err').textContent = t; $('gate-login-err').hidden = false; };
+    if(lsGet(KMAIL)) $('linkAlt').hidden = false;
+    $('linkBtn').onclick = () => { $('linkAlt').hidden = true; $('linkForm').hidden = false; $('linkIn').focus(); };
+    $('linkForm').onsubmit = async e => {
+      e.preventDefault(); $('gate-login-err').hidden = true;
+      const link = $('linkIn').value.trim();
+      if(!A.isSignInWithEmailLink(auth, link)) return mailErr('Questo non è il link per entrare: nella mail tieni premuto il link, scegli Copia link e incollalo qui.');
+      let em = lsGet(KMAIL) || $('mailIn').value.trim().toLowerCase();
+      if(!em) em = (prompt('Scrivi la tua email (la stessa a cui è arrivato il link):') || '').trim().toLowerCase();
+      if(!em) return;
+      $('linkEntra').disabled = true;
+      try{ await A.signInWithEmailLink(auth, em, link); $('linkIn').value = ''; }
+      catch(err){ mailErr(err.code === 'auth/invalid-action-code' || err.code === 'auth/expired-action-code' ? 'Il link è scaduto o è già stato usato: chiedine uno nuovo.' : err.code === 'auth/invalid-email' ? 'L’email non corrisponde a quella del link: chiedi un nuovo link.' : 'Accesso con il link non riuscito. Chiedine uno nuovo.'); }
+      finally{ $('linkEntra').disabled = false; }
+    };
     $('mailBtn').onclick = () => { $('mailBtn').parentElement.hidden = true; $('mailForm').hidden = false; $('mailOk').hidden = true; $('mailIn').value = lsGet(KMAIL) || ''; $('mailIn').focus(); };
     $('mailForm').onsubmit = async e => {
       e.preventDefault(); $('gate-login-err').hidden = true;
@@ -3372,7 +3394,7 @@ async function startFirebase(){
         lsSet(KMAIL, em);
         $('mailForm').hidden = true; $('mailBtn').parentElement.hidden = false;
         $('mailOk').textContent = `Ti ho mandato un'email a ${em}. Aprila su questo telefono e tocca il link: entri senza password. Se non la trovi, guarda nella posta indesiderata.`;
-        $('mailOk').hidden = false;
+        $('mailOk').hidden = false; $('linkForm').hidden = false; $('linkAlt').hidden = true;
       }catch(err){ mailErr(err.code === 'auth/network-request-failed' ? 'Non riesco a mandare l’email: sei senza internet.' : 'Non riesco a mandare l’email. Riprova tra poco.'); }
       finally{ $('mailInvia').disabled = false; }
     };
@@ -3521,7 +3543,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v78';
+const APP_VER = 'bar-v79';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
