@@ -538,6 +538,10 @@ body.staff1 main{padding-bottom:24px}
 .gate .err{color:#ff9d9d;margin-top:12px}
 .gate input{width:100%;margin:6px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--band-muted);background:transparent;color:var(--band-fg);font:inherit;font-size:1rem}
 .gate .pw-row{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.gate .mail-alt{margin-top:18px}
+.gate .linkbtn{background:none;border:0;padding:6px;color:var(--band-fg);text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:.92rem;cursor:pointer}
+.gate #mailForm{margin-top:14px}
+.gate #mailOk{color:var(--band-fg);margin-top:14px;line-height:1.45}
 .gate .btn.ghost{background:transparent;color:var(--band-fg)}
 /* Vista ridotta: sparisce tutto ciò che riguarda l'attività 2 (pallino) e mattina/pomeriggio. */
 body.lim .solo-pieno{display:none!important}
@@ -857,6 +861,14 @@ body.lim .solo-pieno{display:none!important}
     <h2>Cactus Cafe</h2>
     <p>Accedi con il tuo account Google per segnare e vedere gli incassi.</p>
     <button class="btn" id="loginBtn" type="button">Accedi con Google</button>
+    <!-- Senza Google e senza password: arriva per mail un link che fa entrare (Firebase, link via email). -->
+    <p class="mail-alt"><button class="linkbtn" id="mailBtn" type="button">Non hai Google? Entra con la tua email</button></p>
+    <form id="mailForm" hidden novalidate>
+      <p>Scrivi la tua email: ti arriva un link per entrare, senza password.</p>
+      <input type="email" id="mailIn" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" aria-label="La tua email" placeholder="nome@esempio.it">
+      <div class="pw-row"><button class="btn" id="mailInvia" type="submit">Mandami il link</button></div>
+    </form>
+    <p id="mailOk" hidden></p>
     <p class="err" id="gate-login-err" hidden></p>
   </div>
   <div id="gate-denied" hidden>
@@ -3319,6 +3331,35 @@ async function startFirebase(){
     };
     $('loginBtn').onclick = login;
     $('switchBtn').onclick = async () => { try{ await A.signOut(auth); }catch(e){} login(); };
+    // Accesso con link via email (per chi non ha Google): si scrive la mail, arriva un link, toccandolo si entra.
+    const KMAIL = 'bar-mail-accesso';
+    const mailErr = t => { $('gate-login-err').textContent = t; $('gate-login-err').hidden = false; };
+    $('mailBtn').onclick = () => { $('mailBtn').parentElement.hidden = true; $('mailForm').hidden = false; $('mailOk').hidden = true; $('mailIn').value = lsGet(KMAIL) || ''; $('mailIn').focus(); };
+    $('mailForm').onsubmit = async e => {
+      e.preventDefault(); $('gate-login-err').hidden = true;
+      const em = $('mailIn').value.trim().toLowerCase();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return mailErr('Scrivi un indirizzo email giusto.');
+      $('mailInvia').disabled = true;
+      try{
+        await A.sendSignInLinkToEmail(auth, em, { url: location.origin + location.pathname, handleCodeInApp: true });
+        lsSet(KMAIL, em);
+        $('mailForm').hidden = true; $('mailBtn').parentElement.hidden = false;
+        $('mailOk').textContent = `Ti ho mandato un'email a ${em}. Aprila su questo telefono e tocca il link: entri senza password. Se non la trovi, guarda nella posta indesiderata.`;
+        $('mailOk').hidden = false;
+      }catch(err){ mailErr(err.code === 'auth/network-request-failed' ? 'Non riesco a mandare l’email: sei senza internet.' : 'Non riesco a mandare l’email. Riprova tra poco.'); }
+      finally{ $('mailInvia').disabled = false; }
+    };
+    if(A.isSignInWithEmailLink(auth, location.href)){
+      // Arrivati dal link della mail: si entra e si pulisce l'indirizzo.
+      let em = lsGet(KMAIL);
+      if(!em) em = prompt('Per sicurezza scrivi di nuovo la tua email (la stessa a cui è arrivato il link):');
+      const link = location.href;
+      history.replaceState(null, '', location.pathname);
+      if(em){
+        try{ await A.signInWithEmailLink(auth, em.trim().toLowerCase(), link); }
+        catch(err){ gate('login'); mailErr(err.code === 'auth/invalid-action-code' || err.code === 'auth/expired-action-code' ? 'Il link è scaduto o è già stato usato: chiedine uno nuovo qui sotto.' : err.code === 'auth/invalid-email' ? 'L’email non corrisponde a quella del link: chiedi un nuovo link.' : 'Accesso con il link non riuscito. Chiedine uno nuovo.'); }
+      }
+    }
     try{ await A.getRedirectResult(auth); }catch(e){}
 
     A.onAuthStateChanged(auth, user => {
@@ -3451,7 +3492,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v75';
+const APP_VER = 'bar-v76';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
