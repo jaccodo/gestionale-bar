@@ -2791,9 +2791,7 @@ $('dayForm').addEventListener('submit', async e => {
   if(LIM){ const g0 = G[editing] || {}; f.incasso2 = g0.incasso2 ?? null; f.mattina = g0.mattina ?? null; }
   const err = m => { $('fErr').textContent = m; $('fErr').hidden = false; };
   if([f.incasso1, f.mattina, f.incasso2].some(v => Number.isNaN(v))) return err('Controlla gli importi: scrivi solo numeri, per esempio 1250,50.');
-  // La mattina si segna a pranzo, gli incassi la sera: se il parziale supera gli incassi già scritti si avvisa, ma si può salvare lo stesso.
-  if(f.mattina != null && (f.incasso1 != null || f.incasso2 != null) && f.mattina > (f.incasso1 || 0) + (f.incasso2 || 0)
-    && !confirm('Il parziale mattina è più alto degli incassi segnati finora. Salvo comunque? (Va bene se gli incassi li completi stasera.)')) return;
+  // La mattina si segna a pranzo, gli incassi la sera: il parziale può superare gli incassi già scritti, nessun controllo né domanda.
   $('fSave').disabled = true;
   try{
     if(!hasData(f)) await backend.remove(editing);
@@ -3545,7 +3543,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v81';
+const APP_VER = 'bar-v82';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
