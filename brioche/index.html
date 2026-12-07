@@ -775,6 +775,7 @@ function startDemo(){
     }
   }
   const store = () => lsSet(KEY, JSON.stringify(G));
+  if(!lsGet(KEY)) store();   // subito salvati: la Ricerca del gestionale (simulazione) li legge da qui
   backend = {
     save: async (d, f) => { G = { ...G, [d]: f }; store(); render(); },
     remove: async d => { const c = { ...G }; delete c[d]; G = c; store(); render(); },

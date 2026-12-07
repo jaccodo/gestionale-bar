@@ -269,6 +269,45 @@ main{touch-action:pan-x pan-y}
 .cerca .cerca-sum{display:flex;justify-content:space-between;gap:8px;font-size:.84rem;color:var(--muted);margin:2px 0 8px}
 .cerca .cerca-sum b{color:var(--fg)}
 .cerca .xl td.day small{display:block;margin-left:0}
+/* Ricerca */
+.rx-box form{margin:0}
+.rx-es{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rx-es .chip{padding:5px 11px}
+.rx-tit{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:6px 2px 12px}
+.rx-tit h2{margin:0;font-family:var(--f-display);font-size:1.35rem}
+.rx-festa{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;background:var(--hol-soft);color:var(--hol);font-weight:700;font-size:.8rem}
+.rx-nav{display:flex;gap:14px;font-size:.88rem}
+.rx-link{color:var(--accent);font-weight:600;text-decoration:none}
+.rx-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));margin-bottom:12px}
+.rx-card{min-width:0}
+.rx-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rx-h h3{margin:0 0 10px}
+.rx-n{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;background:var(--bg);color:var(--fg);font-size:.75rem}
+.rx-apri{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;font-size:.82rem;cursor:pointer;padding:0 0 8px;white-space:nowrap}
+.rx-back{display:block;margin:0 0 10px;padding:0}
+.rx-kv{display:grid;gap:4px}
+.rx-kv > div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.rx-kv > div:last-child{border-bottom:0}
+.rx-kv span{color:var(--muted)}
+.rx-kv .tot span,.rx-kv .tot b{color:var(--fg);font-weight:800}
+.rx-nota{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:.88rem;white-space:pre-wrap}
+.rx-conf{margin:10px 0 0;font-size:.85rem;color:var(--muted)}
+.rx-conf b{color:var(--fg)}
+.rx-v{margin:0;font-size:.88rem}
+.rx-ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:.9rem}
+.rx-ul small{display:block;color:var(--muted);font-size:.8rem}
+.rx-sub{margin:12px 0 6px;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.rx-t{font-size:.84rem;width:100%}
+.rx-t td,.rx-t th{padding:5px 8px}
+.rx-t td.l small{display:block;color:var(--muted);font-size:.72rem}
+.rx-t{table-layout:auto}
+.rx-t td.l{white-space:normal;text-align:left}
+.rx-t th.l{text-align:left}
+.rx-t td.day{text-align:left;width:1%}
+.rx-t td.day small{display:block;color:var(--muted);font-size:.68rem}
+.rx-cl tbody tr[data-rxq]{cursor:pointer}
+.rx-scroll{overflow-x:auto}
+.rx-aiuto p{margin:0 0 8px;line-height:1.5}
 .tipo{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
 .tipo i{width:18px;height:18px;border-radius:5px;flex:none;display:grid;place-items:center;font-style:normal;font-size:.66rem;font-weight:800;color:#fff;text-transform:uppercase}
 .tipo span{overflow:hidden;text-overflow:ellipsis}
@@ -605,6 +644,7 @@ body.lim .solo-pieno{display:none!important}
     <section id="v-marcature" hidden></section>
     <section id="v-ferie" class="v-app" hidden></section>
     <section id="v-orari" class="v-app" hidden></section>
+    <section id="v-ricerca" hidden></section>
   </div>
 </main>
 <nav class="bnav" id="bnav" aria-label="Sezioni"></nav>
@@ -1139,12 +1179,12 @@ function render0(){
   if(!STAFF && SEZ.find(x => x.v === view)?.dip) view = 'home';
   // Dipendenti: solo le loro sezioni (con una sola, niente Home).
   if(STAFF && !STAFF.includes(view) && !(view === 'home' && STAFF.length > 1)) view = STAFF.length > 1 ? 'home' : STAFF[0];
-  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari','marcature']){
+  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari','marcature','ricerca']){
     $('tab-' + v)?.setAttribute('aria-selected', view === v);
     $('v-' + v).hidden = view !== v || (v === 'stipendi' && rsOpen);
   }
   $('v-rs').hidden = !(view === 'stipendi' && rsOpen);
-  $('monthbar').hidden = view === 'home' || !!ESTERNE[view] || (view === 'stipendi' && rsOpen);
+  $('monthbar').hidden = view === 'home' || view === 'ricerca' || !!ESTERNE[view] || (view === 'stipendi' && rsOpen);
   disegnaBarra();
   if(view === 'home') renderHome();
   else if(view === 'giorni') renderGiorni();
@@ -1155,6 +1195,7 @@ function render0(){
   else if(ESTERNE[view]) renderEsterna(view);
   else if(view === 'criticita') renderCriticita();
   else if(view === 'marcature') renderMarcature();
+  else if(view === 'ricerca') renderRicerca();
   else renderRiepilogo();
 }
 
@@ -1583,6 +1624,7 @@ const ICO = {
   ferie: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>',
   orari: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   marcature: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
+  ricerca: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
   criticita: '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   brioche: '<path d="M4 15c0-4.5 3.6-8 8-8s8 3.5 8 8"/><path d="M4 15c2 2 5 3 8 3s6-1 8-3"/><path d="M9 8.2 10.5 17M15 8.2 13.5 17"/>',
 };
@@ -1601,6 +1643,8 @@ const SEZ = [
   { v: 'brioche', nome: 'Brioche', sub: 'brioche giornaliere dei pasticceri' },
   { v: 'vini', nome: 'Carta dei vini', sub: 'vini, costi e prezzi' },
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
+  // Solo soci (i dipendenti vedono solo le sezioni del loro ruolo; a2 = non c'è nella vista ridotta).
+  { v: 'ricerca', nome: 'Ricerca', sub: 'una data o delle parole: tutto quello che è collegato', a2: true },
 ];
 // Ordine dei riquadri della Home, scelto da ogni socio: bar_impostazioni/barra_<uid>, campo home.
 // Le sezioni nuove (non ancora nell'ordine salvato) vanno in fondo.
@@ -1911,6 +1955,291 @@ function mostraAvvisi(l){
 $('dlgAvv').addEventListener('close', () => { if(avvMax) lsSet('bar-avvisi-orari', String(avvMax)); });
 $('avvOk').onclick = () => $('dlgAvv').close();
 $('avvVedi').onclick = () => { $('dlgAvv').close(); calLevel = 'm'; setView('orari'); };
+
+/* ---------- RICERCA (solo soci) ----------
+   Si scrive una data ("15 agosto 2024", "15/8/24", "Natale 2025", "agosto 2024", "2025") e/o delle parole ("Lorenzo", "Metro",
+   "ghiaccio"): si mette insieme tutto quello che è collegato. Incassi, spese, fatture, criticità, turni e marcature, ferie ed
+   eventi, brioche. I dati di Orari, Brioche e Ferie si leggono una volta (backend.ricercaDati) e si tengono per la sessione. */
+let RX = null, rxCarico = null, rxErr = '', rxQuando = 0, rxStoria = [];
+const MESI_R = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const STOP_R = new Set(['di','del','della','dello','dei','degli','delle','il','lo','la','i','gli','le','e','a','al','alla','in','nel','nella','dal','dalla','da','per','con','su','tra','fra','un','una','uno','l','d','anno','giorno','mese']);
+const GSETT_R = new Set(['lunedi','martedi','mercoledi','giovedi','venerdi','sabato','domenica','lun','mar','mer','gio','ven','sab','dom']);
+// Feste che si possono scrivere (anche quelle che non sono festivi, tipo vigilia o San Valentino).
+const FESTE_R = [
+  ['vigilia di natale', y => `${y}-12-24`], ['vigilia', y => `${y}-12-24`], ['santo stefano', y => `${y}-12-26`], ['natale', y => `${y}-12-25`],
+  ['san silvestro', y => `${y}-12-31`], ['ultimo dell anno', y => `${y}-12-31`], ['capodanno', y => `${y}-01-01`],
+  ['epifania', y => `${y}-01-06`], ['befana', y => `${y}-01-06`],
+  ['pasquetta', y => Object.keys(festivita(y)).find(d => festivita(y)[d] === 'Pasquetta')], ['pasqua', y => Object.keys(festivita(y)).find(d => festivita(y)[d] === 'Pasqua')],
+  ['liberazione', y => `${y}-04-25`], ['festa del lavoro', y => `${y}-05-01`], ['primo maggio', y => `${y}-05-01`],
+  ['festa della repubblica', y => `${y}-06-02`], ['ferragosto', y => `${y}-08-15`], ['ognissanti', y => `${y}-11-01`], ['tutti i santi', y => `${y}-11-01`],
+  ['immacolata', y => `${y}-12-08`], ['san francesco', y => `${y}-10-04`], ['san valentino', y => `${y}-02-14`],
+  ['festa della donna', y => `${y}-03-08`], ['halloween', y => `${y}-10-31`],
+];
+const addDays = (d, n) => { const t = parse(d); t.setDate(t.getDate() + n); return iso(t); };
+const pad2 = n => String(n).padStart(2, '0');
+const dataOk = (y, m, d) => { const t = new Date(y, m - 1, d); return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d; };
+// Distanza fra due parole (per i mesi scritti male: "agoto" = agosto).
+function distR(a, b){ const p = Array.from({ length: b.length + 1 }, (_, i) => i); for(let i = 1; i <= a.length; i++){ let q = [i]; for(let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p.splice(0, p.length, ...q); } return p[b.length]; }
+const meseR = t => { if(t.length < 3) return 0; const i = MESI_R.findIndex(m => m.startsWith(t) || (t.length >= 4 && distR(t, m) <= 1)); return i + 1; };
+// Anni con dati (per "Natale" senza anno: tutti i Natali).
+function anniR(){
+  const ks = Object.keys(G), y0 = ks.length ? Math.min(...ks.map(k => +k.slice(0, 4))) : +TODAY().slice(0, 4);
+  return Array.from({ length: +TODAY().slice(0, 4) - y0 + 1 }, (_, i) => y0 + i);
+}
+/* Dalla frase: giorni precisi, periodi (mese o anno) e parole rimaste. */
+function capisciR(q){
+  let t = ' ' + piega(q).replace(/[,;'’"]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const giorni = [], periodi = [], anni = [];
+  const oggi = TODAY();
+  t = t.replace(/ (oggi|ieri|l altro ieri) /g, (_, w) => { giorni.push(addDays(oggi, w === 'oggi' ? 0 : w === 'ieri' ? -1 : -2)); return ' '; });
+  t = t.replace(/ (questo mese|mese scorso) /g, (_, w) => { const d = parse(oggi); if(w === 'mese scorso') d.setDate(0); const m = iso(d).slice(0, 7); periodi.push({ dal: m + '-01', al: iso(new Date(+m.slice(0, 4), +m.slice(5), 0)), nome: fMonth.format(parse(m + '-01')) }); return ' '; });
+  t = t.replace(/ (\d{4})-(\d{1,2})-(\d{1,2}) /g, (s, y, m, d) => { if(dataOk(+y, +m, +d)){ giorni.push(`${y}-${pad2(m)}-${pad2(d)}`); return ' '; } return s; });
+  t = t.replace(/ (\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))? /g, (s, d, m, y) => {
+    const yy = y ? (y.length === 2 ? 2000 + +y : +y) : null;
+    if(yy && dataOk(yy, +m, +d)){ giorni.push(`${yy}-${pad2(m)}-${pad2(d)}`); return ' '; }
+    if(!yy && dataOk(2024, +m, +d)){ giorni.push({ m: +m, d: +d }); return ' '; }
+    return s;
+  });
+  const feste = [];
+  for(const [nome, fn] of FESTE_R){ const re = new RegExp(' ' + nome + ' '); if(re.test(t)){ feste.push({ nome, fn }); t = t.replace(re, ' '); } }
+  const tok = t.trim().split(' ').filter(Boolean), parole = [];
+  let mesiSenzaGiorno = [];
+  for(let i = 0; i < tok.length; i++){
+    const w = tok[i];
+    if(/^(19|20)\d\d$/.test(w)){ anni.push(+w); continue; }
+    if(/^\d{1,2}$/.test(w) && tok[i + 1] && meseR(tok[i + 1])){ const m = meseR(tok[i + 1]); if(dataOk(2024, m, +w)) giorni.push({ m, d: +w }); i++; continue; }
+    const m = meseR(w); if(m){ mesiSenzaGiorno.push(m); continue; }
+    if(GSETT_R.has(w) || STOP_R.has(w)) continue;
+    parole.push(w);
+  }
+  const tutti = anni.length ? anni : null;
+  const out = [];
+  for(const g of giorni){ if(typeof g === 'string') out.push(g); else (tutti || anniR()).forEach(y => { const d = `${y}-${pad2(g.m)}-${pad2(g.d)}`; if(d <= oggi || tutti) out.push(d); }); }
+  for(const f of feste) (tutti || anniR()).forEach(y => { const d = f.fn(y); if(d && (d <= oggi || tutti)) out.push(d); });
+  for(const m of mesiSenzaGiorno) (tutti || anniR()).forEach(y => { const k = `${y}-${pad2(m)}`; if(k <= oggi.slice(0, 7) || tutti) periodi.push({ dal: k + '-01', al: iso(new Date(y, m, 0)), nome: fMonth.format(parse(k + '-01')) }); });
+  if(!giorni.length && !feste.length && !mesiSenzaGiorno.length && anni.length) anni.forEach(y => periodi.push({ dal: `${y}-01-01`, al: `${y}-12-31`, nome: 'tutto il ' + y }));
+  return { giorni: [...new Set(out)].sort(), periodi, parole };
+}
+
+/* ---------- dati di Orari, Brioche e Ferie ---------- */
+const minR = s => { const [h, m] = String(s || '').split(':').map(Number); return h * 60 + (m || 0); };
+const durR = (a, b) => a && b ? (minR(b) - minR(a) + 1440) % 1440 : 0;
+const oreRecR = r => !r || ['R', 'F', 'M'].includes(r.s) ? 0 : durR(r.me, r.mu) + durR(r.pe, r.pu);
+const fasciaR = r => [r.me || r.mu ? `${r.me || '?'}–${r.mu || '?'}` : '', r.pe || r.pu ? `${r.pe || '?'}–${r.pu || '?'}` : ''].filter(Boolean).join(' · ');
+const STATO_R = { R: 'Libero', F: 'Ferie', P: 'Permesso', M: 'Malattia' };
+const testoTurnoR = r => !r ? '' : r.s && r.s !== 'L' && r.s !== 'P' ? STATO_R[r.s] || r.s : [fasciaR(r), r.s === 'P' ? 'permesso' + (r.po ? ' ' + r.po + ' h' : '') : ''].filter(Boolean).join(' · ');
+const nomeR = pid => RX?.orari.P.find(p => p.id === pid)?.nome || pid;
+const nomeFerieR = r => RX?.ferie.STAFF[r.email]?.nome || r.nome || String(r.email || '').split('@')[0];
+const briocheTotR = b => !b ? 0 : (Number(b.dt) || 0) + (b.ct != null && b.ct !== '' ? Number(b.ct) || 0 : Number(b.cb) || 0) + (Number(b.du) || 0) + (Number(b.ri) || 0) + (Number(b.mi) || 0);
+const BRIOCHE_R = [['dt', 'Dolci Tentazioni'], ['cb', 'Edicolè bolla'], ['ct', 'Edicolè totali'], ['du', 'Congelato'], ['ri', 'Ricotte'], ['mi', 'Mignon']];
+const INIZIO_TURNI = '2026-11-27';   // da quando ci sono gli orari standard nel gestionale
+function turnoPrevR(d, pid){
+  const m = RX.orari.MOD[d + '_' + pid]; if(m) return m;
+  if(d < INIZIO_TURNI) return null;
+  return RX.orari.STD[pid]?.[String(parse(d).getDay())] || null;
+}
+const oreGiornoR = d => Object.values(RX?.orari.G[d]?.r || {}).reduce((t, r) => t + oreRecR(r), 0);
+const criticitaR = (dal, al) => CR.filter(c => c.data >= dal && c.data <= al);
+const ferieDiR = (dal, al) => (RX?.ferie.R || []).filter(r => r.stato !== 'rifiutata' && r.dal <= al && r.al >= dal);
+const eventiR = (dal, al) => (RX?.ferie.EVENTI || []).filter(e => e.dal <= al && (e.al || e.dal) >= dal);
+function caricaR(forza){
+  if(rxCarico && !forza) return rxCarico;
+  rxErr = '';
+  return rxCarico = backend.ricercaDati().then(d => { RX = d; rxQuando = Date.now(); renderPresto(); }).catch(e => { rxErr = e.message || 'errore'; rxCarico = null; renderPresto(); });
+}
+
+/* ---------- pagina ---------- */
+const rxBox = document.createElement('div');
+rxBox.className = 'card cerca rx-box';
+rxBox.innerHTML = `<form class="cerca-in" id="rxForm"><input id="rxQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="Una data o delle parole: Natale 2025, 15 agosto 2024, Lorenzo…" aria-label="Cosa cerchi"><button class="btn" type="submit">Cerca</button></form>
+  <div class="rx-es">${['Oggi', 'Ieri', 'Natale 2025', 'Ferragosto', 'Questo mese', 'Mese scorso'].map(x => `<button type="button" class="chip" data-rxes="${x}">${x}</button>`).join('')}</div>`;
+const rxRis = document.createElement('div');
+rxRis.className = 'rx-ris';
+const rxQ = rxBox.querySelector('#rxQ');
+rxQ.value = ssGet('bar-ricerca') || '';
+function cercaR(q, daLink){
+  if(daLink && rxQ.value.trim()) rxStoria.push(rxQ.value.trim());
+  if(!daLink) rxStoria = [];
+  rxQ.value = q; ssSet('bar-ricerca', q); renderRicerca(); window.scrollTo(0, 0);
+}
+rxBox.querySelector('#rxForm').onsubmit = e => { e.preventDefault(); rxQ.blur(); cercaR(rxQ.value.trim()); };
+rxBox.addEventListener('click', e => { const b = e.target.closest('[data-rxes]'); if(b) cercaR(b.dataset.rxes); });
+rxRis.addEventListener('click', e => {
+  const q = e.target.closest('[data-rxq]'); if(q){ e.preventDefault(); return cercaR(q.dataset.rxq, true); }
+  if(e.target.closest('[data-rxback]')){ const p = rxStoria.pop(); rxQ.value = p || ''; ssSet('bar-ricerca', rxQ.value); renderRicerca(); return; }
+  if(e.target.closest('[data-rxagg]')){ caricaR(true); renderRicerca(); return; }
+  const v = e.target.closest('[data-rxvai]'); if(v){ const [sez, m] = v.dataset.rxvai.split('|'); if(m){ month = m; calLevel = 'm'; } setView(sez); }
+});
+const dataTxtR = d => `${dataLungaR(d)}`;
+const dataLungaR = d => { const s = fLong.format(parse(d)) + ' ' + d.slice(0, 4); return s.charAt(0).toUpperCase() + s.slice(1); };
+const linkDataR = (d, testo) => `<a href="#" class="rx-link" data-rxq="${esc(fLong.format(parse(d)).replace(/^\S+ /, '') + ' ' + d.slice(0, 4))}">${esc(testo || dataLungaR(d))}</a>`;
+const apriR = (sez, m, testo = 'Apri') => `<button type="button" class="rx-apri" data-rxvai="${sez}${m ? '|' + m : ''}">${testo} ›</button>`;
+const cardR = (tit, corpo, apri) => `<div class="card rx-card"><div class="rx-h"><h3>${tit}</h3>${apri || ''}</div>${corpo}</div>`;
+const vuotoR = t => `<p class="muted rx-v">${t}</p>`;
+const kvR = rows => `<div class="rx-kv">${rows.filter(Boolean).map(([k, v, c]) => `<div${c ? ` class="${c}"` : ''}><span>${k}</span><b class="num">${v}</b></div>`).join('')}</div>`;
+
+function renderRicerca(){
+  const sez = $('v-ricerca');
+  if(!sez.contains(rxBox)){ sez.innerHTML = ''; sez.append(rxBox, rxRis); }
+  if(!RX && !rxErr) caricaR();
+  else if(RX && Date.now() - rxQuando > 5 * 60e3) caricaR(true);
+  const q = rxQ.value.trim();
+  const indietro = rxStoria.length ? `<button type="button" class="rx-apri rx-back" data-rxback>‹ Torna a «${esc(rxStoria[rxStoria.length - 1])}»</button>` : '';
+  if(rxErr) { rxRis.innerHTML = indietro + `<div class="card">${vuotoR('Non riesco a leggere turni, brioche e ferie: ' + esc(rxErr) + '.')} <button class="btn ghost" type="button" data-rxagg>Riprova</button></div>`; return; }
+  if(!RX){ rxRis.innerHTML = `<div class="card">${vuotoR('Carico turni, marcature, brioche e ferie…')}</div>`; return; }
+  if(!q){ rxRis.innerHTML = `<div class="card rx-aiuto"><p>Scrivi una <b>data</b> (15 agosto 2024, 15/8/24, Natale 2025, agosto 2024, 2025) oppure delle <b>parole</b> (un nome, un fornitore, una spesa, una parola delle note). Si possono anche mettere insieme: <i>Lorenzo agosto 2024</i>.</p><p class="muted" style="margin:0">Per un giorno trovi incassi, spese, fatture, turni e ore lavorate, ferie ed eventi, brioche e criticità. Senza anno, una festa o un giorno (Natale, 15 agosto) li confronta anno per anno.</p></div>`; return; }
+  const c = capisciR(q);
+  let h = indietro;
+  if(c.giorni.length === 1 && !c.periodi.length) h += giornoR(c.giorni[0], c.parole);
+  else if(c.giorni.length > 1) h += confrontoR(c.giorni) + (c.parole.length ? paroleR(c.parole, c.giorni[0], c.giorni[c.giorni.length - 1], c.giorni) : '');
+  else if(c.periodi.length === 1) h += (c.parole.length ? paroleR(c.parole, c.periodi[0].dal, c.periodi[0].al) : '') + periodoR(c.periodi[0], !!c.parole.length);
+  else if(c.periodi.length > 1) h += confrontoPeriodiR(c.periodi) + (c.parole.length ? paroleR(c.parole, c.periodi[0].dal, c.periodi[c.periodi.length - 1].al) : '');
+  else if(c.parole.length) h += paroleR(c.parole, '0000-00-00', '9999-12-31');
+  else h += `<div class="card">${vuotoR('Non ho capito la data: prova con 15 agosto 2024 oppure 15/08/2024.')}</div>`;
+  rxRis.innerHTML = h;
+}
+
+/* Un giorno: tutto quello che è successo. */
+function giornoR(d, parole){
+  const g = G[d] || {}, f = festa(d), dow = parse(d).getDay();
+  const prima = addDays(d, -364), gp = G[prima];
+  const tit = `<div class="rx-tit"><div><h2>${esc(dataLungaR(d))}</h2>${f ? `<span class="rx-festa">${esc(f)}</span>` : ''}</div>
+    <div class="rx-nav">${linkDataR(addDays(d, -1), '‹ Giorno prima')}${d < TODAY() ? linkDataR(addDays(d, 1), 'Giorno dopo ›') : ''}</div></div>`;
+  const cards = [];
+  // Incassi
+  if(hasInc(g) || g.mattina != null || (g.note || '').trim()){
+    const t = tot(g), pom = g.mattina != null && hasInc(g) && g.mattina <= t ? t - g.mattina : null;
+    const conf = gp && hasInc(gp) && hasInc(g) ? `<p class="rx-conf">Un anno prima, ${esc(fLong.format(parse(prima)))}: <b>${eur(tot(gp))}</b> (${t >= tot(gp) ? '+' : ''}${pct(t - tot(gp), tot(gp))})</p>` : '';
+    cards.push(cardR('Incassi', kvR([g.incasso1 != null && ['Incasso1', num(g.incasso1)], g.incasso2 != null && ['Obama', num(g.incasso2)], g.mattina != null && ['di cui mattina', num(g.mattina)], pom != null && ['Pomeriggio', num(pom)], hasInc(g) && ['Totale', num(t), 'tot']])
+      + ((g.note || '').trim() ? `<p class="rx-nota">${esc(g.note)}</p>` : '') + conf, apriR('giorni', d.slice(0, 7))));
+  } else cards.push(cardR('Incassi', vuotoR('Nessun incasso segnato.'), apriR('giorni', d.slice(0, 7))));
+  // Spese
+  const sp = SP.filter(x => x.data === d);
+  cards.push(cardR('Spese', sp.length ? `<table class="xl rx-t"><tbody>${sp.map(x => `<tr><td class="l">${esc(x.nome)}<small>${esc(tipoNome(x.tipo))}${x.rimettere ? ' · ' + esc(x.rimettere) : ''}</small></td><td class="tot">${num(x.importo)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Totale</td><td>${num(sp.reduce((s, x) => s + (Number(x.importo) || 0), 0))}</td></tr></tfoot></table>` : vuotoR('Nessuna spesa.'), apriR('spese', d.slice(0, 7))));
+  // Fatture
+  const ft = FT.filter(x => x.data === d);
+  cards.push(cardR('Fatture', ft.length ? `<table class="xl rx-t"><tbody>${ft.map(x => `<tr><td class="l">${esc(x.fornitore)}<small>${esc(catOf(x))}${x.numero ? ' · n. ' + esc(x.numero) : ''}</small></td><td class="tot">${num(x.totale)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Totale</td><td>${num(ft.reduce((s, x) => s + (Number(x.totale) || 0), 0))}</td></tr></tfoot></table>` : vuotoR('Nessuna fattura con questa data.'), apriR('fatture', d.slice(0, 7))));
+  // Turni e marcature
+  const filtro = personeR(parole);
+  const marc = RX.orari.G[d]?.r || {};
+  const pids = [...new Set([...RX.orari.P.filter(p => p.attivo !== false).map(p => p.id), ...Object.keys(marc)])].filter(pid => !filtro || filtro.has(pid));
+  const righe = pids.map(pid => { const m = marc[pid], t = turnoPrevR(d, pid); if(!m && !t) return ''; const o = oreRecR(m);
+    return `<tr><td class="l">${esc(nomeR(pid))}</td><td class="l">${t ? esc(testoTurnoR(t)) + (t.n ? `<small>${esc(t.n)}</small>` : '') : '<span class="muted">–</span>'}</td><td class="l">${m ? esc(testoTurnoR(m)) + (m.n ? `<small>${esc(m.n)}</small>` : '') : '<span class="muted">–</span>'}</td><td class="tot">${o ? hm(o) : ''}</td></tr>`; }).filter(Boolean);
+  const oreTot = pids.reduce((s, pid) => s + oreRecR(marc[pid]), 0);
+  cards.push(cardR('Turni e ore lavorate', righe.length ? `<table class="xl rx-t"><thead><tr><th class="l">Persona</th><th class="l">Turno previsto</th><th class="l">Marcatura</th><th>Ore</th></tr></thead><tbody>${righe.join('')}</tbody>${oreTot ? `<tfoot><tr><td colspan="3">Ore lavorate</td><td>${hm(oreTot)}</td></tr></tfoot>` : ''}</table>` : vuotoR(d < INIZIO_TURNI ? 'Nessuna marcatura (i turni sono nel gestionale da fine novembre 2026).' : 'Nessun turno né marcatura.'), apriR('orari')));
+  // Ferie ed eventi
+  const fe = ferieDiR(d, d).filter(r => !filtro || RX.orari.P.some(p => filtro.has(p.id) && piega(p.nome) === piega(nomeFerieR(r)))), ev = eventiR(d, d);
+  cards.push(cardR('Ferie ed eventi', (fe.length || ev.length) ? `<ul class="rx-ul">${fe.map(r => `<li><b>${esc(nomeFerieR(r))}</b> in ferie <span class="muted">(${esc(fGM.format(parse(r.dal)))} – ${esc(fGM.format(parse(r.al)))}${r.stato === 'confermata' ? '' : ', ' + esc(r.stato === 'proposta' ? 'in attesa' : r.stato)})</span></li>`).join('')}${ev.map(e => `<li>📅 <b>${esc(e.titolo)}</b>${e.ora ? ' · ' + esc(e.ora) : ''}${e.note ? `<small>${esc(e.note)}</small>` : ''}</li>`).join('')}</ul>` : vuotoR('Nessuno in ferie, nessun evento.'), apriR('ferie')));
+  // Brioche
+  const b = RX.brioche[d];
+  cards.push(cardR('Brioche', b && briocheTotR(b) ? kvR([...BRIOCHE_R.filter(([k]) => b[k] != null && b[k] !== '').map(([k, n]) => [n, fNum0.format(Number(b[k]) || 0)]), ['Totale pezzi', fNum0.format(briocheTotR(b)), 'tot']]) + (b.note ? `<p class="rx-nota">${esc(b.note)}</p>` : '') : vuotoR('Nessuna brioche segnata.'), apriR('brioche')));
+  // Criticità
+  const cr = criticitaR(d, d);
+  cards.push(cardR('Criticità', cr.length ? `<ul class="rx-ul">${cr.map(x => `<li><b>${esc(x.turno === 'pomeriggio' ? 'Pomeriggio' : 'Mattina')}</b> · grado ${x.grado} (${esc(GRADI[x.grado] || '')})<small>${esc(x.testo)}${x.nome ? ' — ' + esc(x.nome) : ''}</small></li>`).join('')}</ul>` : vuotoR('Nessuna criticità.'), apriR('criticita')));
+  return tit + `<div class="rx-grid">${cards.join('')}</div>`;
+}
+
+/* Più giorni (una festa o "15 agosto" anno per anno): una riga per giorno. */
+function rigaGiornoR(d){
+  const g = G[d] || {}, sp = SP.filter(x => x.data === d).reduce((s, x) => s + (Number(x.importo) || 0), 0), b = briocheTotR(RX.brioche[d]), o = oreGiornoR(d), cr = criticitaR(d, d).length;
+  return `<tr data-rxq="${esc(fLong.format(parse(d)).replace(/^\S+ /, '') + ' ' + d.slice(0, 4))}" tabindex="0"><td class="l"><b>${esc(fLong.format(parse(d)))} ${d.slice(0, 4)}</b>${festa(d) ? `<small>${esc(festa(d))}</small>` : ''}</td>
+    <td>${hasInc(g) ? num(tot(g)) : '–'}</td><td>${g.mattina != null ? num(g.mattina) : '–'}</td><td>${sp ? num(sp) : '–'}</td><td>${b ? fNum0.format(b) : '–'}</td><td>${o ? hm(o) : '–'}</td><td>${cr || ''}${(g.note || '').trim() ? ' <span title="C\'è una nota">📝</span>' : ''}</td></tr>`;
+}
+const TESTA_R = '<thead><tr><th class="l">Giorno</th><th>Incassi</th><th>Mattina</th><th>Spese</th><th>Brioche</th><th>Ore</th><th>Crit.</th></tr></thead>';
+function confrontoR(giorni){
+  return `<div class="card rx-card"><div class="rx-h"><h3>${giorni.length} giorni a confronto</h3></div><div class="rx-scroll"><table class="xl rx-t rx-cl">${TESTA_R}<tbody>${giorni.slice().reverse().map(rigaGiornoR).join('')}</tbody></table></div><p class="muted rx-v">Tocca un giorno per vedere tutto.</p></div>`;
+}
+
+/* Un periodo (mese o anno): riepilogo e tutti i giorni. */
+function sommeR(dal, al){
+  const ds = Object.keys(G).filter(d => d >= dal && d <= al);
+  const inc = ds.filter(d => hasInc(G[d])), tI = inc.reduce((s, d) => s + tot(G[d]), 0);
+  const sp = SP.filter(x => x.data >= dal && x.data <= al).reduce((s, x) => s + (Number(x.importo) || 0), 0);
+  const ft = FT.filter(x => x.data >= dal && x.data <= al).reduce((s, x) => s + (Number(x.totale) || 0), 0);
+  const br = Object.keys(RX.brioche).filter(d => d >= dal && d <= al).reduce((s, d) => s + briocheTotR(RX.brioche[d]), 0);
+  const oreP = {}; Object.keys(RX.orari.G).filter(d => d >= dal && d <= al).forEach(d => Object.entries(RX.orari.G[d].r || {}).forEach(([pid, r]) => { const o = oreRecR(r); if(o) oreP[pid] = (oreP[pid] || 0) + o; }));
+  return { inc, tI, sp, ft, br, oreP, ore: Object.values(oreP).reduce((a, b) => a + b, 0), cr: criticitaR(dal, al).length };
+}
+function periodoR(p, conParole){
+  const s = sommeR(p.dal, p.al), m = p.dal.slice(0, 7), unMese = p.dal.slice(0, 7) === p.al.slice(0, 7);
+  const cards = [
+    cardR('Incassi', kvR([['Totale', num(s.tI), 'tot'], ['Giorni con incassi', s.inc.length], ['Media al giorno', s.inc.length ? num(s.tI / s.inc.length) : '–']]), apriR('giorni', m)),
+    cardR('Costi', kvR([['Spese', num(s.sp)], ['Fatture', num(s.ft)]]), apriR('spese', m)),
+    cardR('Ore lavorate', Object.keys(s.oreP).length ? kvR([...Object.entries(s.oreP).sort((a, b) => b[1] - a[1]).map(([pid, o]) => [esc(nomeR(pid)), hm(o)]), ['Totale', hm(s.ore), 'tot']]) : vuotoR('Nessuna marcatura nel periodo.'), apriR('orari')),
+    cardR('Brioche e criticità', kvR([['Brioche (pezzi)', s.br ? fNum0.format(s.br) : '–'], ['Criticità', s.cr || '–']]), apriR('brioche')),
+  ];
+  const fe = ferieDiR(p.dal, p.al), ev = eventiR(p.dal, p.al);
+  if(fe.length || ev.length) cards.push(cardR('Ferie ed eventi', `<ul class="rx-ul">${fe.map(r => `<li><b>${esc(nomeFerieR(r))}</b> <span class="muted">${esc(fGM.format(parse(r.dal)))} – ${esc(fGM.format(parse(r.al)))}${r.stato === 'confermata' ? '' : ' (' + esc(r.stato === 'proposta' ? 'in attesa' : r.stato) + ')'}</span></li>`).join('')}${ev.map(e => `<li>📅 <b>${esc(e.titolo)}</b> <span class="muted">${esc(fGM.format(parse(e.dal)))}</span></li>`).join('')}</ul>`, apriR('ferie')));
+  let giorni = '';
+  if(unMese){
+    const ds = []; for(let d = p.al > TODAY() ? TODAY() : p.al; d >= p.dal; d = addDays(d, -1)) ds.push(d);
+    giorni = `<div class="card rx-card"><div class="rx-h"><h3>Giorno per giorno</h3></div><div class="rx-scroll"><table class="xl rx-t rx-cl">${TESTA_R}<tbody>${ds.map(rigaGiornoR).join('')}</tbody></table></div></div>`;
+  } else {
+    const mesi = []; for(let k = p.al.slice(0, 7) > TODAY().slice(0, 7) ? TODAY().slice(0, 7) : p.al.slice(0, 7); k >= p.dal.slice(0, 7); k = iso(new Date(+k.slice(0, 4), +k.slice(5) - 2, 1)).slice(0, 7)) mesi.push(k);
+    giorni = `<div class="card rx-card"><div class="rx-h"><h3>Mese per mese</h3></div><div class="rx-scroll"><table class="xl rx-t rx-cl"><thead><tr><th class="l">Mese</th><th>Incassi</th><th>Spese</th><th>Fatture</th><th>Brioche</th><th>Ore</th></tr></thead><tbody>${mesi.map(k => { const fine = iso(new Date(+k.slice(0, 4), +k.slice(5), 0)), x = sommeR(k + '-01', fine);
+      return `<tr data-rxq="${esc(MESI_R[+k.slice(5) - 1] + ' ' + k.slice(0, 4))}" tabindex="0"><td class="l"><b style="text-transform:capitalize">${esc(fMonth.format(parse(k + '-01')))}</b></td><td>${x.tI ? num(x.tI) : '–'}</td><td>${x.sp ? num(x.sp) : '–'}</td><td>${x.ft ? num(x.ft) : '–'}</td><td>${x.br ? fNum0.format(x.br) : '–'}</td><td>${x.ore ? hm(x.ore) : '–'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  }
+  return `<div class="rx-tit"><div><h2 style="text-transform:capitalize">${esc(p.nome)}</h2></div></div>${conParole ? '' : ''}<div class="rx-grid">${cards.join('')}</div>${giorni}`;
+}
+function confrontoPeriodiR(ps){
+  return `<div class="card rx-card"><div class="rx-h"><h3>Anno per anno</h3></div><div class="rx-scroll"><table class="xl rx-t rx-cl"><thead><tr><th class="l">Periodo</th><th>Incassi</th><th>Spese</th><th>Fatture</th><th>Brioche</th><th>Ore</th></tr></thead><tbody>${ps.slice().reverse().map(p => { const x = sommeR(p.dal, p.al);
+    return `<tr data-rxq="${esc(p.nome)}" tabindex="0"><td class="l"><b style="text-transform:capitalize">${esc(p.nome)}</b></td><td>${x.tI ? num(x.tI) : '–'}</td><td>${x.sp ? num(x.sp) : '–'}</td><td>${x.ft ? num(x.ft) : '–'}</td><td>${x.br ? fNum0.format(x.br) : '–'}</td><td>${x.ore ? hm(x.ore) : '–'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+
+/* Parole: persone (ore, ferie, turni), note, spese, fatture, criticità, eventi. Tra dal e al (o in certi giorni). */
+function personeR(parole){
+  if(!parole?.length || !RX) return null;
+  const ids = new Set(RX.orari.P.filter(p => parole.some(w => w.length >= 3 && piega(p.nome).split(/\s+/).some(n => n.startsWith(w)))).map(p => p.id));
+  return ids.size ? ids : null;
+}
+function paroleR(parole, dal, al, soloGiorni){
+  const ok = d => d && d >= dal && d <= al && (!soloGiorni || soloGiorni.includes(d));
+  const tutte = s => { const t = piega(s); return parole.every(w => t.includes(w)); };
+  const qualche = s => { const t = piega(s); return parole.some(w => w.length >= 3 && t.includes(w)); };
+  const pers = personeR(parole);
+  const out = [];
+  const max = 60;
+  const lista = (tit, items, riga, totale, apri) => { if(!items.length) return;
+    out.push(cardR(`${tit} <span class="rx-n">${items.length}</span>`, `<table class="xl rx-t rx-cl"><tbody>${items.slice(0, max).map(riga).join('')}</tbody>${totale != null ? `<tfoot><tr><td colspan="2">Totale</td><td>${num(totale)}</td></tr></tfoot>` : ''}</table>${items.length > max ? `<p class="muted rx-v">E altri ${items.length - max}: aggiungi una data per restringere.</p>` : ''}`, apri)); };
+  const dq = d => `data-rxq="${esc(fLong.format(parse(d)).replace(/^\S+ /, '') + ' ' + d.slice(0, 4))}" tabindex="0"`;
+  const gg = d => `<td class="day"><b>${+d.slice(8)}</b><small>${esc(fMonth.format(parse(d)).replace(/ (\d{4})$/, ' $1'))}</small></td>`;
+  // Persone: ore marcate mese per mese, ferie, giorni nelle note dei turni.
+  if(pers) for(const pid of pers){
+    const nome = nomeR(pid), mesi = {};
+    Object.keys(RX.orari.G).filter(ok).forEach(d => { const o = oreRecR(RX.orari.G[d].r?.[pid]); if(o){ const k = d.slice(0, 7); mesi[k] = mesi[k] || { o: 0, g: 0 }; mesi[k].o += o; mesi[k].g++; } });
+    const fe = (RX.ferie.R || []).filter(r => r.stato !== 'rifiutata' && piega(nomeFerieR(r)) === piega(nome) && r.dal <= al && r.al >= dal).sort((a, b) => b.dal < a.dal ? -1 : 1);
+    const km = Object.keys(mesi).sort().reverse();
+    out.push(cardR(esc(nome), (km.length ? `<table class="xl rx-t rx-cl"><thead><tr><th class="l">Mese</th><th>Giorni</th><th>Ore</th></tr></thead><tbody>${km.map(k => `<tr data-rxq="${esc(nome.split(' ')[0] + ' ' + MESI_R[+k.slice(5) - 1] + ' ' + k.slice(0, 4))}" tabindex="0"><td class="l" style="text-transform:capitalize">${esc(fMonth.format(parse(k + '-01')))}</td><td>${mesi[k].g}</td><td>${hm(mesi[k].o)}</td></tr>`).join('')}</tbody></table>` : vuotoR('Nessuna ora marcata nel periodo.'))
+      + (fe.length ? `<p class="rx-sub">Ferie</p><ul class="rx-ul">${fe.map(r => `<li>${esc(fGM.format(parse(r.dal)))} – ${esc(fGM.format(parse(r.al)))} ${r.al.slice(0, 4)}${r.stato === 'confermata' ? '' : ' <span class="muted">(' + esc(r.stato === 'proposta' ? 'in attesa' : r.stato) + ')</span>'}</li>`).join('')}</ul>` : ''), apriR('orari')));
+    if(dal.slice(0, 7) === al.slice(0, 7) && dal !== '0000-00-00'){
+      const ds = Object.keys(RX.orari.G).filter(d => ok(d) && RX.orari.G[d].r?.[pid]).sort().reverse();
+      if(ds.length) out.push(cardR(`Giorni di ${esc(nome.split(' ')[0])}`, `<table class="xl rx-t rx-cl"><tbody>${ds.map(d => { const r = RX.orari.G[d].r[pid]; return `<tr ${dq(d)}>${gg(d)}<td class="l">${esc(testoTurnoR(r))}${r.n ? `<small>${esc(r.n)}</small>` : ''}</td><td class="tot">${oreRecR(r) ? hm(oreRecR(r)) : ''}</td></tr>`; }).join('')}</tbody></table>`));
+    }
+  }
+  // Le altre ricerche usano le parole che non sono nomi di persone.
+  const altre = pers ? parole.filter(w => !RX.orari.P.some(p => pers.has(p.id) && piega(p.nome).split(/\s+/).some(n => n.startsWith(w)))) : parole;
+  if(altre.length){
+    const tutteA = s => { const t = piega(s); return altre.every(w => t.includes(w)); };
+    const sp = SP.filter(x => ok(x.data) && tutteA([x.nome, x.rimettere, tipoNome(x.tipo), num(x.importo)].join(' '))).sort((a, b) => a.data < b.data ? 1 : -1);
+    lista('Spese', sp, x => `<tr ${dq(x.data)}>${gg(x.data)}<td class="l">${esc(x.nome)}<small>${esc(tipoNome(x.tipo))}</small></td><td class="tot">${num(x.importo)}</td></tr>`, sp.reduce((s, x) => s + (Number(x.importo) || 0), 0), apriR('spese'));
+    const ft = FT.filter(x => ok(x.data) && tutteA([x.fornitore, x.numero, catOf(x), x.piva].join(' '))).sort((a, b) => a.data < b.data ? 1 : -1);
+    lista('Fatture', ft, x => `<tr ${dq(x.data)}>${gg(x.data)}<td class="l">${esc(x.fornitore)}<small>${esc(catOf(x))}${x.numero ? ' · n. ' + esc(x.numero) : ''}</small></td><td class="tot">${num(x.totale)}</td></tr>`, ft.reduce((s, x) => s + (Number(x.totale) || 0), 0), apriR('fatture'));
+    const no = Object.keys(G).filter(d => ok(d) && (G[d].note || '').trim() && tutteA(G[d].note)).sort().reverse();
+    lista('Note del giornaliero', no, d => `<tr ${dq(d)}>${gg(d)}<td class="l">${esc(G[d].note)}</td><td class="tot">${hasInc(G[d]) ? num(tot(G[d])) : ''}</td></tr>`, null, apriR('giorni'));
+    const cr = CR.filter(c => ok(c.data) && tutteA([c.testo, c.nome].join(' '))).sort((a, b) => a.data < b.data ? 1 : -1);
+    lista('Criticità', cr, c => `<tr ${dq(c.data)}>${gg(c.data)}<td class="l">${esc(c.testo)}<small>${esc(c.turno === 'pomeriggio' ? 'Pomeriggio' : 'Mattina')} · grado ${c.grado}</small></td><td></td></tr>`, null, apriR('criticita'));
+    const bn = Object.keys(RX.brioche).filter(d => ok(d) && RX.brioche[d].note && tutteA(RX.brioche[d].note)).sort().reverse();
+    lista('Note delle brioche', bn, d => `<tr ${dq(d)}>${gg(d)}<td class="l">${esc(RX.brioche[d].note)}</td><td class="tot">${fNum0.format(briocheTotR(RX.brioche[d]))}</td></tr>`, null, apriR('brioche'));
+    const tn = []; Object.keys(RX.orari.G).filter(ok).forEach(d => Object.entries(RX.orari.G[d].r || {}).forEach(([pid, r]) => { if(r.n && tutteA(r.n)) tn.push([d, pid, r.n]); }));
+    Object.values(RX.orari.MOD).forEach(m => { if(m.n && ok(m.data) && tutteA(m.n)) tn.push([m.data, m.pid, m.n]); });
+    tn.sort((a, b) => a[0] < b[0] ? 1 : -1);
+    lista('Note di turni e marcature', tn, ([d, pid, n]) => `<tr ${dq(d)}>${gg(d)}<td class="l">${esc(n)}<small>${esc(nomeR(pid))}</small></td><td></td></tr>`, null, apriR('orari'));
+    const ev = (RX.ferie.EVENTI || []).filter(e => e.dal <= al && (e.al || e.dal) >= dal && tutteA([e.titolo, e.note].join(' '))).sort((a, b) => a.dal < b.dal ? 1 : -1);
+    lista('Eventi', ev, e => `<tr ${dq(e.dal)}>${gg(e.dal)}<td class="l">${esc(e.titolo)}${e.note ? `<small>${esc(e.note)}</small>` : ''}</td><td></td></tr>`, null, apriR('ferie'));
+  }
+  if(!out.length) return `<div class="card">${vuotoR(`Nessun risultato per «${esc(parole.join(' '))}»${dal !== '0000-00-00' ? ' nel periodo' : ''}.`)}</div>`;
+  return `<div class="rx-grid rx-grid-l">${out.join('')}</div>`;
+}
 
 function signedInStaff(u, sezioni){
   me = u; STAFF = sezioni; RESP = sezioni.includes('criticita'); LIM = false; sbloccato = true;
@@ -3217,6 +3546,10 @@ function startDemo(){
     setTipi: async t => { TIPI = t; storeSp(); },
     setSt: async (id, r) => { ST = { ...ST, [id]: r }; storeSt(); },
     getAccesso: async () => JSON.parse(lsGet('bar-prova-accesso') || 'null'),
+    // Ricerca: i dati finti delle simulazioni di Orari, Brioche e Ferie (ci sono se quelle sezioni sono state aperte).
+    ricercaDati: async () => { const j = k => { try{ return JSON.parse(lsGet(k) || 'null'); }catch(e){ return null; } };
+      const o = j('orari-prova') || {}, b = j('brioche-prova') || {}, f = j('ferie-prova-2') || {};
+      return { orari: { G: o.G || {}, P: o.P || [], STD: o.STD || {}, MOD: o.MOD || {} }, brioche: b, ferie: { R: f.R || [], EVENTI: f.EVENTI || [], STAFF: f.STAFF || {} } }; },
     setAccesso: async a => lsSet('bar-prova-accesso', JSON.stringify(a)),
     addFatture: async list => { FT = [...FT, ...list]; storeFt(); },
     setPromemoria: async p => { lsSet('bar-prova-prom', JSON.stringify(p)); },
@@ -3350,6 +3683,14 @@ async function startFirebase(){
       // Nomi dei dipendenti dall'app Ferie (collezione ferie_staff, che i soci possono leggere).
       nomiFerie: async () => (await run(S.getDocs(S.collection(db, 'ferie_staff')), true)).docs.map(d => d.data()).filter(x => x.ruolo !== 'titolare' && x.nome).map(x => x.nome.trim()),
       logout: () => A.signOut(auth),
+      // Ricerca (solo soci): turni, marcature, brioche e ferie letti tutti insieme, una volta.
+      ricercaDati: async () => {
+        const tutti = async c => (await S.getDocs(S.collection(db, c))).docs;
+        const [og, op, om, ost, br, fr, fe, fs] = await Promise.all([tutti('bar_orari_giorni'), tutti('bar_orari_persone'), tutti('bar_orari_modifiche'),
+          S.getDoc(S.doc(db, 'bar_orari_standard', 'settimana')), tutti('bar_brioche_giorni'), tutti('bar_ferie_richieste'), tutti('bar_ferie_eventi'), tutti('bar_ferie_staff')]);
+        const mappa = l => Object.fromEntries(l.map(d => [d.id, d.data()])), lista = l => l.map(d => ({ id: d.id, ...d.data() }));
+        return { orari: { G: mappa(og), P: lista(op), MOD: mappa(om), STD: ost.data()?.p || {} }, brioche: mappa(br), ferie: { R: lista(fr), EVENTI: lista(fe), STAFF: mappa(fs) } };
+      },
     };
 
     const login = async () => {
@@ -3543,7 +3884,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v82';
+const APP_VER = 'bar-v83';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;

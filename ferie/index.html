@@ -1445,6 +1445,7 @@ function startDemo(){
   EVENTI = saved.EVENTI;
   const allNote = saved.NOTE;
   const save = () => lsSet(KEY, JSON.stringify({ R, NOTE: allNote, STAFF, BLOCCHI, EVENTI, role: saved.role }));
+  if(!lsGet(KEY)) save();   // subito salvati: la Ricerca del gestionale (simulazione) li legge da qui
   const visNote = () => admin ? allNote : Object.fromEntries(Object.entries(allNote).filter(([id]) => R.find(r => r.id === id && isMine(r))));
   const login = () => {
     const isAdmin = saved.role === 'admin';
