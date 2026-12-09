@@ -471,6 +471,7 @@ if(window.top === window.self) location.replace('../' + (location.search.include
     </div>
     <div class="blocked-warn" id="propBlocked" hidden></div>
     <div class="overlap" id="propOverlap" hidden></div>
+    <label class="check" id="f104Box"><input type="checkbox" id="f104"><span><b>Permesso 104</b><br><span class="hint">Giorni a casa per la legge 104: contano nei giorni a casa, ma non nei giorni ferie contratto.</span></span></label>
     <label class="check" id="fConfBox" hidden><input type="checkbox" id="fConf" checked><span><b>Già confermate</b><br><span class="hint">Vanno subito nel Google Calendar. Nessuna mail: la mail parte solo quando confermate una proposta in attesa.</span></span></label>
     <div class="field">
       <label for="fNota" id="fNotaLbl">Nota per i titolari (facoltativa)</label>
@@ -823,7 +824,7 @@ function renderCal(){
   const MAXL = wide ? 5 : 4;   // righe di barre per settimana, oltre compare "+N"
   // Ferie ed eventi come barre: una barra unica per tutti i giorni consecutivi della settimana (stile Google Calendar).
   const items = [
-    ...R.filter(visibleOnCal).map(r => ({ k: r.stato === 'confermata' ? 'c' : 'p', id: r.id, dal: r.dal, al: r.al, nome: nm(r) })),
+    ...R.filter(visibleOnCal).map(r => ({ k: r.stato === 'confermata' ? 'c' : 'p', id: r.id, dal: r.dal, al: r.al, nome: nm(r) + (r.tipo === '104' ? ' · 104' : '') })),
     ...EVENTI.map(e => ({ k: 'e', id: e.id, dal: e.dal, al: e.al, nome: wide ? evTxt(e) : e.titolo })),
   ];
   let h = `<div class="cal-dow">${['lun','mar','mer','gio','ven','sab','dom'].map(d => `<div class="dow">${d}</div>`).join('')}</div>`;
@@ -1114,7 +1115,7 @@ function renderDec(){
 // Scheda di una richiesta per i titolari: in attesa → Conferma / Non confermare; decisa → Rimetti in attesa / Elimina.
 function adminCard(r){
   const quando = r.stato !== 'proposta' && r.decisaIl ? 'decisa il ' + fWhen.format(new Date(r.decisaIl)) : (r.creataDa && r.creataDa !== r.email ? 'segnata da ' + firstName(nomeDi(r.creataDa)) : 'proposta') + ' il ' + fWhen.format(new Date(r.creata));
-  const head = `<div class="card-top"><div><div class="person"><i class="dot" style="--c:${statoCol(r)}"></i>${esc(nm(r))}</div><div class="range">${esc(rangeTxt(r))}</div><div class="meta">${daysTxt(r)} · ${esc(quando)}</div></div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>
+  const head = `<div class="card-top"><div><div class="person"><i class="dot" style="--c:${statoCol(r)}"></i>${esc(nm(r))}</div><div class="range">${esc(rangeTxt(r))}</div><div class="meta">${daysTxt(r)}${r.tipo === '104' ? ' · <b>permesso 104</b>' : ''} · ${esc(quando)}</div></div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>
       ${NOTE[r.id] ? `<div class="note"><b>Nota (solo per voi)</b>${esc(NOTE[r.id])}</div>` : ''}`;
   if(r.stato === 'proposta') return `<div class="card" data-id="${r.id}">${head}
       ${overlapHtml(r)}
@@ -1122,6 +1123,7 @@ function adminCard(r){
         <button class="btn ok" data-ok type="button">Conferma</button>
         <button class="btn no" data-no type="button">Non confermare</button>
         <button class="btn ghost" data-mod type="button">Modifica date</button>
+        <button class="btn ghost" data-t104 type="button">${r.tipo === '104' ? 'Non è 104' : 'È un permesso 104'}</button>
         <input class="motivo" data-motivo placeholder="Motivo (se non confermi, lo vede la persona)" maxlength="300">
       </div>
     </div>`;
@@ -1130,6 +1132,7 @@ function adminCard(r){
       <div class="actions">
         ${r.stato === 'confermata' && !r.eventoId ? `<span class="calwarn">Non è nel Google Calendar</span><button class="btn ghost" data-cal type="button">Aggiungi al calendario</button>` : ''}
         ${r.stato === 'confermata' ? `<button class="btn ghost" data-mod type="button">Modifica date</button>` : ''}
+        <button class="btn ghost" data-t104 type="button">${r.tipo === '104' ? 'Non è 104' : 'È un permesso 104'}</button>
         <button class="btn ghost" data-back type="button">Rimetti in attesa</button>
         <button class="btn no" data-del type="button">Elimina</button>
       </div>
@@ -1142,6 +1145,11 @@ function wireAdminCards(box){
     const busy = on => btns.forEach(b => b.disabled = on);
     const q = sel => c.querySelector(sel);
     if(q('[data-mod]')) q('[data-mod]').onclick = () => openEdit(r.id);
+    if(q('[data-t104]')) q('[data-t104]').onclick = async () => {
+      busy(true);
+      try{ await backend.update(r.id, { tipo: r.tipo === '104' ? '' : '104' }); toast(r.tipo === '104' ? 'Tolto il permesso 104' : `Segnato come permesso 104`); }
+      catch(e){ busy(false); toast('Non riuscito: ' + (e.message || 'riprova')); }
+    };
     if(q('[data-ok]')) q('[data-ok]').onclick = async () => {
       busy(true);
       let eventoId = null, calErr = null;
@@ -1203,17 +1211,17 @@ const txtLiberi = email => ORDINE_SETT.filter(g => liberiDi(email).includes(g)).
 // Giorni ferie contratto = giorni goduti meno quelli che cadono nel giorno libero della persona.
 function riepilogo(email, y){
   const today = TODAY(), fino = `${y}-12-31` < today ? `${y}-12-31` : today;
-  let fatti = 0, prog = 0, att = 0, lib = 0;
+  let fatti = 0, prog = 0, att = 0, lib = 0, d104 = 0;
   const righe = [];
   R.filter(r => r.email === email && r.stato !== 'rifiutata' && giorniNellAnno(r, y) > 0).sort((a, b) => a.dal.localeCompare(b.dal)).forEach(r => {
     const n = giorniNellAnno(r, y);
     if(r.stato === 'proposta'){ att += n; righe.push({ r, n, f: 0, st: 'att' }); return; }
     const f = fino < `${y}-01-01` ? 0 : giorniNellAnno({ dal: r.dal, al: r.al < fino ? r.al : fino }, y);
-    const l = liberiNelPeriodo(email, r, y);
-    fatti += f; prog += n - f; lib += l;
-    righe.push({ r, n, f, l, st: f === n ? 'done' : f ? 'mid' : 'prog' });
+    const is104 = r.tipo === '104', l = is104 ? n : liberiNelPeriodo(email, r, y);
+    fatti += f; prog += n - f; lib += l; if(is104) d104 += n;
+    righe.push({ r, n, f, l, is104, st: f === n ? 'done' : f ? 'mid' : 'prog' });
   });
-  return { goduti: fatti + prog, contratto: fatti + prog - lib, lib, fatti, prog, att, righe };
+  return { goduti: fatti + prog, contratto: fatti + prog - lib, lib, d104, fatti, prog, att, righe };
 }
 // Riquadro scelto in "Le mie ferie" (giorni goduti, già fatti, in programma, in attesa): sotto compare l'elenco dei periodi.
 let rieSel = null;
@@ -1223,7 +1231,7 @@ function mieRighe(mio, y){
   const quanti = x => rieSel === 'g' ? (x.st === 'att' ? 0 : x.n) : rieSel === 'c' ? (x.st === 'att' ? 0 : x.n - (x.l || 0)) : rieSel === 'f' ? x.f : rieSel === 'p' ? (x.st === 'att' ? 0 : x.n - x.f) : (x.st === 'att' ? x.n : 0);
   const righe = mio.righe.map(x => ({ ...x, q: quanti(x) })).filter(x => x.q > 0);
   const lista = righe.length
-    ? righe.map(x => `<li><button type="button" class="dayitem" data-rid="${x.r.id}"><span>${esc(rangeTxt(x.r))}</span><span class="meta">${giorni(x.q)}${x.q !== x.n ? ' su ' + x.n : ''} ›</span></button></li>`).join('')
+    ? righe.map(x => `<li><button type="button" class="dayitem" data-rid="${x.r.id}"><span>${esc(rangeTxt(x.r))}${x.is104 ? ' · 104' : ''}</span><span class="meta">${giorni(x.q)}${x.q !== x.n ? ' su ' + x.n : ''} ›</span></button></li>`).join('')
     : `<li><span class="meta">Nessun periodo nel ${y}.</span></li>`;
   return `<div class="card mie-lista"><b>${titoli[rieSel]} ${y}</b><ul class="daylist">${lista}</ul></div>`;
 }
@@ -1253,11 +1261,11 @@ function renderRie(){
   h += `<h3 class="section-h" style="font-size:1rem">Giorni ferie contratto ${y}</h3>
     <div class="chart chart-c" role="img" aria-label="${esc(ordC.map(p => `${p.nome}: ${p.c.contratto} giorni ferie contratto`).join(', '))}">
       ${ordC.map(p => `<div class="col"><span class="v">${p.c.contratto || ''}</span>
-        <div class="stack" title="${esc(p.nome)}: ${p.c.goduti} goduti − ${p.c.lib} nei giorni liberi${haLibero(p.email) ? ' (' + txtLiberi(p.email) + ')' : ''} = ${p.c.contratto}">
+        <div class="stack" title="${esc(p.nome)}: ${p.c.goduti} a casa − ${p.c.lib} nei giorni liberi e 104${haLibero(p.email) ? ' (' + txtLiberi(p.email) + ')' : ''} = ${p.c.contratto}">
           ${p.c.contratto ? `<i class="sc" style="height:${(p.c.contratto / maxC * 100).toFixed(1)}%"></i>` : ''}
         </div><span class="n">${esc(firstName(p.nome))}</span></div>`).join('')}
     </div>
-    <div class="chart-key"><span><i class="sc"></i>goduti meno i giorni liberi</span></div>
+    <div class="chart-key"><span><i class="sc"></i>goduti meno i giorni liberi e i permessi 104</span></div>
     ${senzaLib.length ? `<p class="hint" style="margin:6px 2px 0">Giorni liberi non segnati per: ${esc(senzaLib.join(', '))}. Si sceglie in Gestione; finché manca, contano tutti i giorni.</p>` : ''}`;
   h += `<h3 class="section-h" style="font-size:1rem">Riepilogo ferie ${y}</h3>
     <div class="chart" role="img" aria-label="${esc(ord.map(p => `${p.nome}: ${p.c.goduti} giorni goduti`).join(', '))}">
@@ -1270,8 +1278,8 @@ function renderRie(){
   h += `<h3 class="section-h" style="font-size:1rem">Persona per persona ${y}</h3>`;
   h += ppl.map(p => {
     const c = p.c;
-    const dett = [c.fatti ? `${c.fatti} fatti` : '', c.prog ? `${c.prog} in programma` : '', c.att ? `${c.att} in attesa` : '', c.goduti ? `${c.contratto} contratto` : ''].filter(Boolean).join(' · ') || 'nessuna ferie segnata';
-    const lista = c.righe.length ? c.righe.map(x => `<li><span>${esc(rangeTxt(x.r))} · ${giorni(x.n)}${x.l ? ` (${x.l} nei giorni liberi)` : ''}</span><span class="st ${x.st}">${stTxt[x.st]}</span></li>`).join('') : `<li><span class="meta">Nessuna ferie nel ${y}.</span></li>`;
+    const dett = [c.fatti ? `${c.fatti} fatti` : '', c.prog ? `${c.prog} in programma` : '', c.att ? `${c.att} in attesa` : '', c.goduti ? `${c.contratto} contratto` : '', c.d104 ? `${c.d104} di 104` : ''].filter(Boolean).join(' · ') || 'nessuna ferie segnata';
+    const lista = c.righe.length ? c.righe.map(x => `<li><span>${esc(rangeTxt(x.r))} · ${giorni(x.n)}${x.is104 ? ' · permesso 104' : x.l ? ` (${x.l} nei giorni liberi)` : ''}</span><span class="st ${x.st}">${stTxt[x.st]}</span></li>`).join('') : `<li><span class="meta">Nessuna ferie nel ${y}.</span></li>`;
     return `<details class="rie" data-email="${esc(p.email)}"${aperti.has(p.email) ? ' open' : ''}><summary><i class="dot" style="--c:${colorOf(p.email)}"></i><div class="who-col"><b>${esc(p.nome)}</b>${p.ruolo === 'titolare' ? ' <span class="role meta" style="display:inline">· titolare</span>' : ''}<span class="meta">${dett}</span></div><div class="tot"><b>${c.goduti}</b><span>goduti</span></div><span class="chev" aria-hidden="true">›</span></summary><ul>${lista}</ul></details>`;
   }).join('');
   $('v-rie').innerHTML = h;
@@ -1355,7 +1363,7 @@ function openPropose(dal){
   $('fDal').min = admin ? '' : t; $('fAl').min = dal || (admin ? '' : t);
   $('fDal').value = dal || ''; $('fAl').value = dal || ''; $('fNota').value = '';
   $('propErr').hidden = true; $('propOverlap').hidden = true; $('propBlocked').hidden = true;
-  $('fChiBox').hidden = !admin; $('fConfBox').hidden = !admin; $('fConf').checked = true;
+  $('fChiBox').hidden = !admin; $('fConfBox').hidden = !admin; $('fConf').checked = true; $('f104').checked = false;
   if(admin){
     const ppl = persone().filter(p => !p.fuori);
     if(!ppl.find(p => p.email === me.email)) ppl.push({ email: me.email, nome: me.nome, ruolo: 'titolare' });
@@ -1393,7 +1401,7 @@ $('propForm').onsubmit = async e => {
   e.preventDefault();
   const dal = $('fDal').value, al = $('fAl').value, nota = $('fNota').value.trim();
   const who = chi(), nome = nomeDi(who, who === me.email ? me.nome : '');
-  const conferma = admin && $('fConf').checked;
+  const conferma = admin && $('fConf').checked, t104 = $('f104').checked ? { tipo: '104' } : {};
   const err = m => { $('propErr').textContent = m; $('propErr').hidden = false; };
   if(!dal || !al) return err('Indica il primo e l\'ultimo giorno di ferie.');
   if(al < dal) return err('L\'ultimo giorno è prima del primo.');
@@ -1405,12 +1413,12 @@ $('propForm').onsubmit = async e => {
   const now = new Date().toISOString();
   try{
     if(!admin){
-      await backend.create({ uid: me.uid, email: me.email, nome, dal, al, stato:'proposta', creata: now }, nota);
+      await backend.create({ uid: me.uid, email: me.email, nome, dal, al, stato:'proposta', creata: now, ...t104 }, nota);
     } else {
-      const base = { uid: who === me.email ? me.uid : null, email: who, nome, dal, al, creata: now, creataDa: me.email };
+      const base = { uid: who === me.email ? me.uid : null, email: who, nome, dal, al, creata: now, creataDa: me.email, ...t104 };
       if(conferma){
         let eventoId = null, calErr = null;
-        try{ eventoId = await backend.addEvent({ nome, dal, al }); }catch(e2){ calErr = e2; }
+        try{ eventoId = await backend.addEvent({ nome, dal, al, ...t104 }); }catch(e2){ calErr = e2; }
         if(calErr && !confirm(`Non sono riuscito a scrivere su Google Calendar (${calErr.message || 'errore'}).\n\nSegno lo stesso le ferie come confermate? Potrai aggiungerle al calendario più tardi.`)){ $('propSend').disabled = false; return; }
         await backend.create({ ...base, stato:'confermata', eventoId, motivo:'', decisaDa: me.email, decisaIl: now, notificata: true }, nota);   // segnate da voi: nessuna mail
       } else {
@@ -1598,7 +1606,7 @@ async function startFirebase(){
       },
       addEvent: async r => {
         const ev = await calFetch('', { method:'POST', body: JSON.stringify({
-          summary: `Ferie – ${r.nome}`,
+          summary: r.tipo === '104' ? `104 – ${r.nome}` : `Ferie – ${r.nome}`,
           description: 'Ferie confermate dall\'app Ferie.',
           start: { date: r.dal }, end: { date: addDays(r.al, 1) },
           transparency: 'transparent',
