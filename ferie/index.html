@@ -285,6 +285,8 @@ details.decise summary{cursor:pointer;font-weight:700;color:var(--muted);padding
 .sf{background:var(--good)}
 .sp{background:color-mix(in srgb,var(--good) 45%,var(--surface))}
 .sa{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--pend) 55%,var(--surface)) 0 4px,color-mix(in srgb,var(--pend) 25%,var(--surface)) 4px 8px)}
+.sc{background:var(--pend)}
+.libsel{flex:none;max-width:132px;padding:7px 8px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:.8rem;font-weight:600}
 .chart-key{display:flex;gap:14px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin:8px 2px 0}
 .chart-key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
 .rie{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:8px}
@@ -1180,25 +1182,38 @@ function persone(){
 }
 /* ---------- riepilogo (titolari): giorni goduti da tutti, titolari compresi ---------- */
 // Goduti = ferie confermate nell'anno, sia già fatte sia ancora in programma. A parte quelle in attesa.
+// Giorni del periodo (dentro l'anno y) che cadono nel giorno libero della persona (STAFF[email].libero, 0 = domenica).
+function liberiNelPeriodo(email, r, y){
+  if(!haLibero(email)) return 0;
+  const lib = +STAFF[email].libero;
+  const a = r.dal > `${y}-01-01` ? r.dal : `${y}-01-01`, b = r.al < `${y}-12-31` ? r.al : `${y}-12-31`;
+  let n = 0;
+  for(let d = parse(a), fine = parse(b); d <= fine; d.setDate(d.getDate() + 1)) if(d.getDay() === lib) n++;
+  return n;
+}
+const NOMI_GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+const haLibero = email => { const l = STAFF[email]?.libero; return l !== undefined && l !== null && l !== ''; };
+// Giorni ferie contratto = giorni goduti meno quelli che cadono nel giorno libero della persona.
 function riepilogo(email, y){
   const today = TODAY(), fino = `${y}-12-31` < today ? `${y}-12-31` : today;
-  let fatti = 0, prog = 0, att = 0;
+  let fatti = 0, prog = 0, att = 0, lib = 0;
   const righe = [];
   R.filter(r => r.email === email && r.stato !== 'rifiutata' && giorniNellAnno(r, y) > 0).sort((a, b) => a.dal.localeCompare(b.dal)).forEach(r => {
     const n = giorniNellAnno(r, y);
     if(r.stato === 'proposta'){ att += n; righe.push({ r, n, f: 0, st: 'att' }); return; }
     const f = fino < `${y}-01-01` ? 0 : giorniNellAnno({ dal: r.dal, al: r.al < fino ? r.al : fino }, y);
-    fatti += f; prog += n - f;
-    righe.push({ r, n, f, st: f === n ? 'done' : f ? 'mid' : 'prog' });
+    const l = liberiNelPeriodo(email, r, y);
+    fatti += f; prog += n - f; lib += l;
+    righe.push({ r, n, f, l, st: f === n ? 'done' : f ? 'mid' : 'prog' });
   });
-  return { goduti: fatti + prog, fatti, prog, att, righe };
+  return { goduti: fatti + prog, contratto: fatti + prog - lib, lib, fatti, prog, att, righe };
 }
 // Riquadro scelto in "Le mie ferie" (giorni goduti, già fatti, in programma, in attesa): sotto compare l'elenco dei periodi.
 let rieSel = null;
 function mieRighe(mio, y){
   if(!rieSel) return '<p class="hint" style="margin:-4px 0 8px">Tocca un riquadro per vedere i periodi.</p>';
-  const titoli = { g: 'Giorni goduti', f: 'Già fatti', p: 'In programma', a: 'In attesa' };
-  const quanti = x => rieSel === 'g' ? (x.st === 'att' ? 0 : x.n) : rieSel === 'f' ? x.f : rieSel === 'p' ? (x.st === 'att' ? 0 : x.n - x.f) : (x.st === 'att' ? x.n : 0);
+  const titoli = { g: 'Giorni goduti', c: 'Giorni ferie contratto', f: 'Già fatti', p: 'In programma', a: 'In attesa' };
+  const quanti = x => rieSel === 'g' ? (x.st === 'att' ? 0 : x.n) : rieSel === 'c' ? (x.st === 'att' ? 0 : x.n - (x.l || 0)) : rieSel === 'f' ? x.f : rieSel === 'p' ? (x.st === 'att' ? 0 : x.n - x.f) : (x.st === 'att' ? x.n : 0);
   const righe = mio.righe.map(x => ({ ...x, q: quanti(x) })).filter(x => x.q > 0);
   const lista = righe.length
     ? righe.map(x => `<li><button type="button" class="dayitem" data-rid="${x.r.id}"><span>${esc(rangeTxt(x.r))}</span><span class="meta">${giorni(x.q)}${x.q !== x.n ? ' su ' + x.n : ''} ›</span></button></li>`).join('')
@@ -1211,19 +1226,32 @@ function renderRie(){
   const ppl = persone().map(p => ({ ...p, c: riepilogo(p.email, y) }));
   // In alto solo i miei numeri; sotto il riepilogo di tutti, persona per persona.
   const mio = riepilogo(me.email, y);
-  const tot = { g: mio.goduti, f: mio.fatti, p: mio.prog, a: mio.att };
+  const tot = { g: mio.goduti, c: mio.contratto, f: mio.fatti, p: mio.prog, a: mio.att };
   const stTxt = { done: 'fatte', mid: 'in corso', prog: 'in programma', att: 'in attesa' };
   let h = `<h2 class="section-h">Ferie godute</h2>
     <div class="yearbar"><button class="icon-btn" id="yPrev" type="button" aria-label="Anno precedente">‹</button><b>${y}</b><button class="icon-btn" id="yNext" type="button" aria-label="Anno successivo">›</button><span class="hint">Contano solo i giorni dentro le ferie di ognuno.</span></div>
     <p class="sub">Ogni anno si riparte da zero il 1° gennaio: qui contano solo i giorni del ${y}. "Godute" sono le ferie confermate: già fatte più quelle in programma fino al 31 dicembre. Tocca un nome per vedere i periodi.</p>
     <h3 class="section-h" style="font-size:1rem;margin-top:6px">Le mie ferie ${y}</h3>
-    <div class="sum">${[['g', tot.g, 'giorni goduti'], ['f', tot.f, 'già fatti'], ['p', tot.p, 'in programma'], ...(tot.a ? [['a', tot.a, 'in attesa']] : [])].map(([k, n, t]) => `<button type="button" class="stat pick${rieSel === k ? ' on' : ''}" data-k="${k}" aria-pressed="${rieSel === k}"><b>${n}</b><span>${t}</span></button>`).join('')}</div>
+    <div class="sum">${[['g', tot.g, 'giorni goduti'], ['c', tot.c, 'giorni ferie contratto'], ['f', tot.f, 'già fatti'], ['p', tot.p, 'in programma'], ...(tot.a ? [['a', tot.a, 'in attesa']] : [])].map(([k, n, t]) => `<button type="button" class="stat pick${rieSel === k ? ' on' : ''}" data-k="${k}" aria-pressed="${rieSel === k}"><b>${n}</b><span>${t}</span></button>`).join('')}</div>
+    ${haLibero(me.email) ? '' : '<p class="hint" style="margin:-4px 0 8px">Il tuo giorno libero non è segnato: in Gestione, accanto al tuo nome, scegli il giorno.</p>'}
     ${mieRighe(mio, y)}`;
   // Grafico a colonne: riepilogo ferie per persona. Verde pieno = già fatte, verde chiaro = in programma, giallo = in attesa.
   // Nel grafico solo le persone: niente account del locale (Cactus Cafe).
   const ord = ppl.filter(p => !/^cactus/i.test(p.email) && !/cactus\s*caf/i.test(p.nome)).sort((a, b) => b.c.goduti - a.c.goduti || b.c.att - a.c.att || a.nome.localeCompare(b.nome));
   const maxG = Math.max(1, ...ord.map(p => p.c.goduti + p.c.att));
   const pct = n => (n / maxG * 100).toFixed(1) + '%';
+  const ordC = [...ord].sort((a, b) => b.c.contratto - a.c.contratto || a.nome.localeCompare(b.nome));
+  const maxC = Math.max(1, ...ordC.map(p => p.c.contratto));
+  const senzaLib = ordC.filter(p => !haLibero(p.email)).map(p => firstName(p.nome));
+  h += `<h3 class="section-h" style="font-size:1rem">Giorni ferie contratto ${y}</h3>
+    <div class="chart chart-c" role="img" aria-label="${esc(ordC.map(p => `${p.nome}: ${p.c.contratto} giorni ferie contratto`).join(', '))}">
+      ${ordC.map(p => `<div class="col"><span class="v">${p.c.contratto || ''}</span>
+        <div class="stack" title="${esc(p.nome)}: ${p.c.goduti} goduti − ${p.c.lib} nel giorno libero${haLibero(p.email) ? ' (' + NOMI_GIORNI[+STAFF[p.email].libero] + ')' : ''} = ${p.c.contratto}">
+          ${p.c.contratto ? `<i class="sc" style="height:${(p.c.contratto / maxC * 100).toFixed(1)}%"></i>` : ''}
+        </div><span class="n">${esc(firstName(p.nome))}</span></div>`).join('')}
+    </div>
+    <div class="chart-key"><span><i class="sc"></i>goduti meno i giorni liberi</span></div>
+    ${senzaLib.length ? `<p class="hint" style="margin:6px 2px 0">Giorno libero non segnato per: ${esc(senzaLib.join(', '))}. Si sceglie in Gestione; finché manca, contano tutti i giorni.</p>` : ''}`;
   h += `<h3 class="section-h" style="font-size:1rem">Riepilogo ferie ${y}</h3>
     <div class="chart" role="img" aria-label="${esc(ord.map(p => `${p.nome}: ${p.c.goduti} giorni goduti`).join(', '))}">
       ${ord.map(p => `<div class="col"><span class="v">${p.c.goduti || ''}${p.c.att ? `<small>+${p.c.att}</small>` : ''}</span>
@@ -1235,8 +1263,8 @@ function renderRie(){
   h += `<h3 class="section-h" style="font-size:1rem">Persona per persona ${y}</h3>`;
   h += ppl.map(p => {
     const c = p.c;
-    const dett = [c.fatti ? `${c.fatti} fatti` : '', c.prog ? `${c.prog} in programma` : '', c.att ? `${c.att} in attesa` : ''].filter(Boolean).join(' · ') || 'nessuna ferie segnata';
-    const lista = c.righe.length ? c.righe.map(x => `<li><span>${esc(rangeTxt(x.r))} · ${giorni(x.n)}</span><span class="st ${x.st}">${stTxt[x.st]}</span></li>`).join('') : `<li><span class="meta">Nessuna ferie nel ${y}.</span></li>`;
+    const dett = [c.fatti ? `${c.fatti} fatti` : '', c.prog ? `${c.prog} in programma` : '', c.att ? `${c.att} in attesa` : '', c.goduti ? `${c.contratto} contratto` : ''].filter(Boolean).join(' · ') || 'nessuna ferie segnata';
+    const lista = c.righe.length ? c.righe.map(x => `<li><span>${esc(rangeTxt(x.r))} · ${giorni(x.n)}${x.l ? ` (${x.l} nel giorno libero)` : ''}</span><span class="st ${x.st}">${stTxt[x.st]}</span></li>`).join('') : `<li><span class="meta">Nessuna ferie nel ${y}.</span></li>`;
     return `<details class="rie" data-email="${esc(p.email)}"${aperti.has(p.email) ? ' open' : ''}><summary><i class="dot" style="--c:${colorOf(p.email)}"></i><div class="who-col"><b>${esc(p.nome)}</b>${p.ruolo === 'titolare' ? ' <span class="role meta" style="display:inline">· titolare</span>' : ''}<span class="meta">${dett}</span></div><div class="tot"><b>${c.goduti}</b><span>goduti</span></div><span class="chev" aria-hidden="true">›</span></summary><ul>${lista}</ul></details>`;
   }).join('');
   $('v-rie').innerHTML = h;
@@ -1249,6 +1277,8 @@ function renderRie(){
 function renderGes(){
   if(!admin){ $('v-ges').innerHTML = ''; return; }
   const ppl = persone();
+  // Anche io (titolare) nell'elenco, per poter segnare il mio giorno libero.
+  if(!ppl.find(p => p.email === me.email)) ppl.push({ email: me.email, nome: me.nome, ruolo: 'titolare' });
   let h = '';
   const blocchi = [...BLOCCHI].sort((a, b) => a.dal.localeCompare(b.dal));
   const futuri = blocchi.filter(b => b.al >= TODAY());
@@ -1261,8 +1291,8 @@ function renderGes(){
       <button class="btn accent full" type="submit">Blocca questo periodo</button>
     </form>`;
 
-  h += `<h2 class="section-h">Persone</h2><p class="sub">Chi è in questo elenco può entrare nell'app. Tocca un nome per correggerlo.</p>
-    <div class="list-box">${ppl.map(p => `<div class="person-row"><i class="dot" style="--c:${colorOf(p.email)}"></i><div class="who-col"><input value="${esc(p.nome)}" data-nome="${esc(p.email)}" aria-label="Nome di ${esc(p.email)}" ${p.ruolo === 'titolare' && !STAFF[p.email] ? '' : ''}><span class="em">${esc(p.email)}${p.ruolo === 'titolare' ? ' · titolare' : ''}${p.fuori ? ' · non più nell\'elenco' : ''}</span></div>${p.ruolo !== 'titolare' && !p.fuori ? `<button class="btn ghost mini" data-delp="${esc(p.email)}" type="button">Togli</button>` : ''}</div>`).join('')}</div>
+  h += `<h2 class="section-h">Persone</h2><p class="sub">Chi è in questo elenco può entrare nell'app. Tocca un nome per correggerlo. Il giorno libero serve per i giorni ferie contratto del Riepilogo.</p>
+    <div class="list-box">${ppl.map(p => `<div class="person-row"><i class="dot" style="--c:${colorOf(p.email)}"></i><div class="who-col"><input value="${esc(p.nome)}" data-nome="${esc(p.email)}" aria-label="Nome di ${esc(p.email)}" ${p.ruolo === 'titolare' && !STAFF[p.email] ? '' : ''}><span class="em">${esc(p.email)}${p.ruolo === 'titolare' ? ' · titolare' : ''}${p.fuori ? ' · non più nell\'elenco' : ''}</span></div>${p.fuori ? '' : `<select class="libsel" data-lib="${esc(p.email)}" aria-label="Giorno libero di ${esc(p.nome)}"><option value="">Giorno libero: –</option>${[1, 2, 3, 4, 5, 6, 0].map(g => `<option value="${g}"${haLibero(p.email) && +STAFF[p.email].libero === g ? ' selected' : ''}>Libero: ${NOMI_GIORNI[g].slice(0, 3)}</option>`).join('')}</select>`}${p.ruolo !== 'titolare' && !p.fuori ? `<button class="btn ghost mini" data-delp="${esc(p.email)}" type="button">Togli</button>` : ''}</div>`).join('')}</div>
     <form class="rowform" id="pForm" novalidate>
       <input id="pNome" placeholder="Nome e cognome" maxlength="60" required>
       <input id="pEmail" type="email" placeholder="Email Google" maxlength="120" required>
@@ -1286,7 +1316,13 @@ function renderGes(){
     const email = inp.dataset.nome, nome = inp.value.trim();
     if(!nome){ inp.value = nomeDi(email); return; }
     const p = ppl.find(x => x.email === email);
-    try{ await backend.setPersona(email, { nome, ruolo: p?.ruolo || 'dipendente' }); toast('Nome aggiornato'); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+    try{ await backend.setPersona(email, { ...(STAFF[email] || {}), nome, ruolo: p?.ruolo || 'dipendente' }); toast('Nome aggiornato'); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+  });
+  $('v-ges').querySelectorAll('[data-lib]').forEach(sel => sel.onchange = async () => {
+    const email = sel.dataset.lib, p = ppl.find(x => x.email === email), v = sel.value;
+    const dati = { ...(STAFF[email] || {}), nome: STAFF[email]?.nome || p?.nome || email, ruolo: STAFF[email]?.ruolo || p?.ruolo || 'dipendente' };
+    if(v === '') delete dati.libero; else dati.libero = +v;
+    try{ await backend.setPersona(email, dati); toast(v === '' ? 'Giorno libero tolto' : `Giorno libero: ${NOMI_GIORNI[+v]}`); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
   });
   $('v-ges').querySelectorAll('[data-delp]').forEach(b => b.onclick = async () => {
     const email = b.dataset.delp;
@@ -1297,7 +1333,7 @@ function renderGes(){
     e.preventDefault();
     const nome = $('pNome').value.trim(), email = $('pEmail').value.trim().toLowerCase();
     if(!nome || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Scrivi nome e una email valida.');
-    try{ await backend.setPersona(email, { nome, ruolo: STAFF[email]?.ruolo || 'dipendente' }); toast(`${firstName(nome)} aggiunto: ora può entrare`); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
+    try{ await backend.setPersona(email, { ...(STAFF[email] || {}), nome, ruolo: STAFF[email]?.ruolo || 'dipendente' }); toast(`${firstName(nome)} aggiunto: ora può entrare`); }catch(er){ toast('Non riuscito: ' + (er.message || 'riprova')); }
   };
 }
 
