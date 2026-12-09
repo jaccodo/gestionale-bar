@@ -271,6 +271,32 @@ main{touch-action:pan-x pan-y}
 .cerca .xl td.day small{display:block;margin-left:0}
 /* Ricerca */
 .rx-box form{margin:0}
+.dia-cell .ev{font-size:.66rem;line-height:1.25;background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:4px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.dia-cell .ev b{font-variant-numeric:tabular-nums}
+.dia-cell .piu{font-size:.62rem;color:var(--muted);font-weight:700}
+.dia-cell.pass .n{color:var(--muted)}
+@media (max-width:480px){.dia-cell .ev{font-size:.56rem;padding:0 2px}}
+.mese .md.dev{background:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--fg)}
+.dia-elenco{margin-top:14px}
+.dia-riga{all:unset;box-sizing:border-box;display:flex;gap:12px;width:100%;padding:9px 4px;border-top:1px solid var(--line);cursor:pointer}
+.dia-riga:first-of-type{border-top:0}
+.dia-riga:hover{background:var(--soft)}
+.dia-riga:focus-visible{outline:2px solid var(--accent)}
+.dia-riga.pass{opacity:.6}
+.dia-riga.oggi .dg b{color:var(--accent)}
+.dia-riga .dg{display:flex;flex-direction:column;align-items:center;min-width:34px}
+.dia-riga .dg b{font-size:1.15rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.dia-riga .dg small{font-size:.7rem;color:var(--muted)}
+.dia-riga .dt{display:grid;gap:3px;min-width:0;white-space:pre-wrap;word-break:break-word}
+.dia-festa{margin:-8px 0 12px;color:var(--hol);font-weight:700;font-size:.88rem}
+.dia-lista{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.dia-lista li{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;background:var(--soft);border-radius:10px;padding:9px 10px}
+.dia-lista li.mod{box-shadow:inset 0 0 0 1px var(--accent)}
+.dia-lista li.vuoto{color:var(--muted);background:transparent;padding:0}
+.dia-lista .or{font-weight:700;font-variant-numeric:tabular-nums}
+.dia-lista .tx{flex:1;min-width:140px;white-space:pre-wrap;word-break:break-word}
+.dia-lista .az{display:flex;gap:4px;margin-left:auto}
+.dia-lista .rosso{color:var(--bad)}
 .rx-es{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .rx-es .chip{padding:5px 11px}
 .rx-tit{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:6px 2px 12px}
@@ -645,6 +671,7 @@ body.lim .solo-pieno{display:none!important}
     <section id="v-ferie" class="v-app" hidden></section>
     <section id="v-orari" class="v-app" hidden></section>
     <section id="v-ricerca" hidden></section>
+    <section id="v-diario" class="cal" hidden></section>
   </div>
 </main>
 <nav class="bnav" id="bnav" aria-label="Sezioni"></nav>
@@ -750,6 +777,18 @@ body.lim .solo-pieno{display:none!important}
     <h2 style="text-transform:none">Promemoria fatture</h2>
     <p id="promTxt" style="margin:0 0 16px"></p>
     <div class="actions"><button class="btn ghost" id="promNo" type="button">Non ora</button><button class="btn" id="promOk" type="button">OK, importa ora</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgDia">
+  <form class="sheet" id="diaForm" novalidate>
+    <h2 id="diaTit"></h2>
+    <p class="dia-festa" id="diaFesta" hidden></p>
+    <ul class="dia-lista" id="diaLista"></ul>
+    <div class="field"><label for="diaTesto">Evento</label><textarea id="diaTesto" rows="2" maxlength="600" placeholder="Cosa succede questo giorno?"></textarea></div>
+    <div class="field"><label for="diaOra">Ora <span class="hint">facoltativa</span></label><input class="txt" id="diaOra" type="text" style="max-width:140px" inputmode="numeric" maxlength="5" placeholder="--:--" autocomplete="off"></div>
+    <p class="err" id="diaErr" hidden></p>
+    <div class="actions"><button class="btn ghost" id="diaChiudi" type="button">Chiudi</button><button class="btn" id="diaAgg" type="submit">Aggiungi</button></div>
   </form>
 </dialog>
 
@@ -1177,14 +1216,15 @@ function render0(){
   $('oggi').hidden = lvl === 'm' && month === cur;
   if(LIM && SEZ.find(x => x.v === view)?.a2) view = 'home';
   if(!STAFF && SEZ.find(x => x.v === view)?.dip) view = 'home';
+  if(!MIO && SEZ.find(x => x.v === view)?.mio) view = 'home';
   // Dipendenti: solo le loro sezioni (con una sola, niente Home).
   if(STAFF && !STAFF.includes(view) && !(view === 'home' && STAFF.length > 1)) view = STAFF.length > 1 ? 'home' : STAFF[0];
-  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari','marcature','ricerca']){
+  for(const v of ['home','giorni','calendario','spese','fatture','stipendi','riepilogo','brioche','vini','catalogo','criticita','ferie','orari','marcature','ricerca','diario']){
     $('tab-' + v)?.setAttribute('aria-selected', view === v);
     $('v-' + v).hidden = view !== v || (v === 'stipendi' && rsOpen);
   }
   $('v-rs').hidden = !(view === 'stipendi' && rsOpen);
-  $('monthbar').hidden = view === 'home' || view === 'ricerca' || !!ESTERNE[view] || (view === 'stipendi' && rsOpen);
+  $('monthbar').hidden = view === 'home' || view === 'ricerca' || view === 'diario' || !!ESTERNE[view] || (view === 'stipendi' && rsOpen);
   disegnaBarra();
   if(view === 'home') renderHome();
   else if(view === 'giorni') renderGiorni();
@@ -1196,6 +1236,7 @@ function render0(){
   else if(view === 'criticita') renderCriticita();
   else if(view === 'marcature') renderMarcature();
   else if(view === 'ricerca') renderRicerca();
+  else if(view === 'diario') renderDiario();
   else renderRiepilogo();
 }
 
@@ -1624,6 +1665,7 @@ const ICO = {
   ferie: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/>',
   orari: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   marcature: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/>',
+  diario: '<path d="M6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3z"/><path d="M9 3v18M12 8h4M12 11.5h4"/>',
   ricerca: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
   criticita: '<path d="M12 3.5 21 19.5H3z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   brioche: '<path d="M4 15c0-4.5 3.6-8 8-8s8 3.5 8 8"/><path d="M4 15c2 2 5 3 8 3s6-1 8-3"/><path d="M9 8.2 10.5 17M15 8.2 13.5 17"/>',
@@ -1645,6 +1687,8 @@ const SEZ = [
   { v: 'catalogo', nome: 'Catalogo prodotti', sub: 'prodotti, fornitori e ricette' },
   // Solo soci (i dipendenti vedono solo le sezioni del loro ruolo; a2 = non c'è nella vista ridotta).
   { v: 'ricerca', nome: 'Ricerca', sub: 'una data o delle parole: tutto quello che è collegato', a2: true },
+  // Solo per un account (MIO): il diario personale.
+  { v: 'diario', nome: 'Diario', sub: 'il tuo calendario: un evento per ogni giorno', a2: true, mio: true },
 ];
 // Ordine dei riquadri della Home, scelto da ogni socio: bar_impostazioni/barra_<uid>, campo home.
 // Le sezioni nuove (non ancora nell'ordine salvato) vanno in fondo.
@@ -1653,7 +1697,7 @@ let HOME_ORD = (() => { try{ const h = JSON.parse(lsGet('bar-home') || 'null'); 
 let HOME_STAFF = (() => { try{ const h = JSON.parse(lsGet('bar-home-staff') || 'null'); if(Array.isArray(h)) return h; }catch(e){} return []; })();
 // Le sezioni "dip" (Marcature private) sono solo dei dipendenti: i soci non le vedono.
 const sezOrdinate = () => { const o = STAFF ? HOME_STAFF : HOME_ORD;
-  return [...o.map(v => SEZ.find(x => x.v === v)).filter(Boolean), ...SEZ.filter(x => !o.includes(x.v))].filter(x => !x.dip || STAFF); };
+  return [...o.map(v => SEZ.find(x => x.v === v)).filter(Boolean), ...SEZ.filter(x => !o.includes(x.v))].filter(x => (!x.dip || STAFF) && (!x.mio || MIO)); };
 function aggiornaHome(l){
   HOME_ORD = Array.isArray(l) ? l.filter(v => SEZ.some(x => x.v === v)) : [];
   lsSet('bar-home', JSON.stringify(HOME_ORD));
@@ -1675,7 +1719,7 @@ $('homeOrd').addEventListener('click', e => {
   [homeSel[i], homeSel[j]] = [homeSel[j], homeSel[i]]; homeMosso = v; disegnaOrdine();
   $('homeOrd').querySelector(`[data-${b.dataset.su ? 'su' : 'giu'}="${v}"]`)?.focus();
 });
-$('homeReset').onclick = () => { homeSel = SEZ.filter(x => STAFF ? STAFF.includes(x.v) : !x.dip).map(x => x.v); homeMosso = ''; disegnaOrdine(); };
+$('homeReset').onclick = () => { homeSel = SEZ.filter(x => STAFF ? STAFF.includes(x.v) : !x.dip && (!x.mio || MIO)).map(x => x.v); homeMosso = ''; disegnaOrdine(); };
 $('homeAnnulla').onclick = () => $('dlgHome').close();
 $('dlgHome').addEventListener('click', e => { if(e.target === $('dlgHome')) $('dlgHome').close(); });
 $('homeSalva').onclick = async () => {
@@ -1693,7 +1737,7 @@ function aggiornaBarra(l){
   lsSet('bar-barra', JSON.stringify(BARRA)); disegnaBarra();
 }
 function disegnaBarra(){
-  const voci = [{ v: 'home', nome: 'Home' }, ...(STAFF ? sezOrdinate().filter(x => STAFF.includes(x.v)).slice(0, 4) : BARRA.map(v => SEZ.find(x => x.v === v)).filter(x => x && !(LIM && x.a2)))];
+  const voci = [{ v: 'home', nome: 'Home' }, ...(STAFF ? sezOrdinate().filter(x => STAFF.includes(x.v)).slice(0, 4) : BARRA.map(v => SEZ.find(x => x.v === v)).filter(x => x && !(LIM && x.a2) && (!x.mio || MIO)))];
   $('bnav').innerHTML = voci.map(x => `<button type="button" data-vai="${x.v}"${view === x.v ? ' aria-current="page"' : ''}>${svg(x.v)}<span>${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</span></button>`).join('');
   document.body.classList.add('con-bnav');
 }
@@ -1716,7 +1760,7 @@ $('v-home').addEventListener('click', e => {
 });
 let barraSel = [];
 function disegnaScelte(){
-  $('barraScelte').innerHTML = SEZ.filter(x => !(LIM && x.a2) && !x.dip).map(x => `<button type="button" class="chip" data-s="${x.v}" aria-pressed="${barraSel.includes(x.v)}">${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</button>`).join('');
+  $('barraScelte').innerHTML = SEZ.filter(x => !(LIM && x.a2) && !x.dip && (!x.mio || MIO)).map(x => `<button type="button" class="chip" data-s="${x.v}" aria-pressed="${barraSel.includes(x.v)}">${x.a2 ? `<span class="p2">${x.nome}</span>` : x.nome}</button>`).join('');
 }
 function apriBarra(){ barraSel = BARRA.filter(v => !(LIM && SEZ.find(x => x.v === v)?.a2)); $('barraErr').hidden = true; disegnaScelte(); $('dlgBarra').showModal(); }
 $('barraScelte').addEventListener('click', e => {
@@ -1769,6 +1813,7 @@ addEventListener('resize', altezzaCornice);
 // Responsabili: impronta SHA-256 dell'email (l'indirizzo non è scritto nel codice pubblico). Vedono solo questa sezione.
 const RESP_IMPRONTE = ['40ffac044b3e2e65faa22c2a30c45e0fd030176ebd6b4af04084124bc0f7ab28', '8f38be487bb5b1a1de2293117138243eaa16fdf2f2eab3cbe41ca64e6d0b4b32', '08da9142e0d0ee068f1da97a8908a2dd17b70807ce7df56624b5c822a845330c'];
 let RESP = false;
+let MIO = false;          // true solo per l'account del Diario personale (vedi controllaMio)
 let STAFF = null;          // null = socio; altrimenti le sezioni che può vedere (dipendenti, responsabili)
 let crCaricate = false;
 let CR = [];
@@ -2241,8 +2286,131 @@ function paroleR(parole, dal, al, soloGiorni){
   return `<div class="rx-grid rx-grid-l">${out.join('')}</div>`;
 }
 
+/* ---------- Diario personale ----------
+   Solo per l'account del titolare indicato (stessa impronta SHA-256 del promemoria: l'indirizzo non è scritto nel
+   codice pubblico). Un documento per giorno: bar_diario/<email>/giorni/<AAAA-MM-GG> = { ev: [{ id, t, ora }] };
+   le regole di Firestore lasciano leggere e scrivere solo a quell'account. Il calendario va anche nel futuro
+   e si rimpicciolisce come gli altri: mese → anno → anni (tocco sul titolo, pizzico, Ctrl+rotella). */
+let DIA = {}, diaAscolto = null, diaErrore = '';
+let dMese = '', dLiv = 'm', dYs = new Date().getFullYear() - 6, diaGiorno = '', diaMod = '';
+async function controllaMio(){
+  const prima = MIO;
+  MIO = !STAFF && !!me && (DEMO || await impronta(me.email) === PROM_IMPRONTA);
+  if(!MIO){ if(diaAscolto){ try{ diaAscolto(); }catch(e){} } diaAscolto = null; DIA = {}; }
+  if(prima !== MIO && sbloccato) render();
+}
+function diaAscolta(){
+  if(diaAscolto || !MIO || !backend?.diarioAscolta) return;
+  diaAscolto = backend.diarioAscolta(m => { DIA = m || {}; diaErrore = ''; if(view === 'diario') renderPresto(); if($('dlgDia').open) diaLista(); },
+    e => { diaErrore = e?.message || 'errore'; diaAscolto = null; if(view === 'diario') renderPresto(); });
+}
+const diaEv = d => (DIA[d]?.ev || []).slice().sort((a, b) => (a.ora || '99:99').localeCompare(b.ora || '99:99'));
+const oraD = s => { s = String(s || '').trim(); if(!s) return ''; const m = s.match(/^(\d{1,2})[.:,]?(\d{2})?$/); if(!m) return null;
+  const h = +m[1], mi = +(m[2] || 0); return h > 23 || mi > 59 ? null : pad(h) + ':' + pad(mi); };
+function renderDiario(){
+  diaAscolta();
+  if(!dMese) dMese = TODAY().slice(0, 7);
+  const oggi = TODAY(), y = +dMese.slice(0, 4), fM = new Intl.DateTimeFormat('it-IT', { month:'long' });
+  const tit = dLiv === 'm' ? fMonth.format(parse(dMese + '-01')) : dLiv === 'y' ? String(y) : `${dYs} – ${dYs + 11}`;
+  const suOggi = dLiv === 'm' ? dMese === oggi.slice(0, 7) : dLiv === 'y' ? y === +oggi.slice(0, 4) : +oggi.slice(0, 4) >= dYs && +oggi.slice(0, 4) < dYs + 12;
+  let h = `<div class="monthbar"><h2><button class="mlbl${dLiv !== 'a' ? ' zoom' : ''}" type="button" data-dz>${tit}</button></h2>
+    <div class="nav"><button class="icon-btn" type="button" data-dsp="-1" aria-label="Indietro">‹</button>${suOggi ? '' : '<button class="txt-btn" type="button" data-doggi>Oggi</button>'}<button class="icon-btn" type="button" data-dsp="1" aria-label="Avanti">›</button></div></div>`;
+  if(diaErrore) h += `<p class="err" style="margin:0 0 10px">Il diario non si carica: ${esc(diaErrore)}</p>`;
+  if(dLiv === 'm'){
+    const [yy, mo] = dMese.split('-').map(Number), lead = (new Date(yy, mo - 1, 1).getDay() + 6) % 7;
+    const wk = ['lun','mar','mer','gio','ven','sab','dom'].map(w => `<span>${w}</span>`).join('');
+    let cells = '<span class="cell out"></span>'.repeat(lead);
+    for(const d of monthDays(dMese)){
+      const dt = parse(d), wd = dt.getDay(), fs = festa(d), ev = diaEv(d);
+      cells += `<button type="button" class="cell dia-cell${wd === 0 || wd === 6 ? ' we' : ''}${fs ? ' hol' : ''}${d === oggi ? ' today' : ''}${d < oggi ? ' pass' : ''}" data-dd="${d}" aria-label="${fLong.format(dt)}${ev.length ? ', ' + ev.length + (ev.length > 1 ? ' eventi' : ' evento') : ''}">
+        <span class="n">${dt.getDate()}</span>${fs ? `<span class="fs">${esc(fs)}</span>` : ''}${ev.slice(0, 2).map(e => `<span class="ev">${e.ora ? `<b>${e.ora}</b> ` : ''}${esc(e.t)}</span>`).join('')}${ev.length > 2 ? `<span class="piu">+${ev.length - 2}</span>` : ''}</button>`;
+    }
+    const lista = monthDays(dMese).filter(d => diaEv(d).length);
+    h += `<div class="wk">${wk}</div><div class="mgrid">${cells}</div>
+      <div class="card dia-elenco"><h3>Eventi di ${fMonth.format(parse(dMese + '-01'))}</h3>${lista.length ? lista.map(d => `<button type="button" class="dia-riga${d === oggi ? ' oggi' : ''}${d < oggi ? ' pass' : ''}" data-dd="${d}"><span class="dg"><b>${+d.slice(8)}</b><small>${new Intl.DateTimeFormat('it-IT', { weekday:'short' }).format(parse(d))}</small></span><span class="dt">${diaEv(d).map(e => `<span>${e.ora ? `<b>${e.ora}</b> ` : ''}${esc(e.t)}</span>`).join('')}</span></button>`).join('') : '<p class="muted" style="margin:0">Nessun evento. Tocca un giorno per scriverne uno.</p>'}</div>
+      <p class="hint">Tocca un giorno per scrivere un evento. Tocca il mese in alto (o pizzica con due dita) per vedere l'anno.</p>`;
+  } else if(dLiv === 'y'){
+    let hh = '';
+    for(let mi = 0; mi < 12; mi++){
+      const m = `${y}-${pad(mi + 1)}`, lead = (new Date(y, mi, 1).getDay() + 6) % 7;
+      let cells = '<span></span>'.repeat(lead), n = 0;
+      for(const d of monthDays(m)){ const k = diaEv(d).length; n += k;
+        cells += `<span class="md${k ? ' on dev' : ''}${festa(d) ? ' h' : ''}${d === oggi ? ' t' : ''}"${festa(d) ? ` title="${esc(festa(d))}"` : ''}>${+d.slice(8)}</span>`; }
+      hh += `<div role="button" tabindex="0" class="mese${m === oggi.slice(0, 7) ? ' cur' : ''}" data-dm="${m}"><h4>${fM.format(new Date(y, mi, 1))}<span>${n ? n + (n > 1 ? ' eventi' : ' evento') : ''}</span></h4><div class="mg">${cells}</div></div>`;
+    }
+    h += `<div class="yr">${hh}</div><p class="hint">I giorni colorati hanno un evento. Tocca un mese per aprirlo; tocca l'anno in alto (o pizzica) per vedere gli anni.</p>`;
+  } else {
+    const per = {};
+    for(const [d, v] of Object.entries(DIA)) per[d.slice(0, 4)] = (per[d.slice(0, 4)] || 0) + (v?.ev?.length || 0);
+    let hh = '';
+    for(let a = dYs; a < dYs + 12; a++) hh += `<div role="button" tabindex="0" class="ybox${a === +oggi.slice(0, 4) ? ' cur' : ''}" data-dy="${a}"><b>${a}</b><span>${per[a] ? per[a] + (per[a] > 1 ? ' eventi' : ' evento') : '&nbsp;'}</span></div>`;
+    h += `<div class="yrs">${hh}</div><p class="hint">Tocca un anno per vedere i suoi mesi.</p>`;
+  }
+  $('v-diario').innerHTML = h;
+}
+function diaSposta(k){ if(dLiv === 'm') dMese = shiftMonth(dMese, k); else if(dLiv === 'y') dMese = shiftMonth(dMese, 12 * k); else dYs += 12 * k; render(); }
+function diaZoomOut(){ if(dLiv === 'm') dLiv = 'y'; else if(dLiv === 'y'){ dLiv = 'a'; const y = +dMese.slice(0, 4); if(y < dYs || y > dYs + 11) dYs = y - 6; } else return; render(); }
+function diaZoomIn(el){
+  if(dLiv === 'a'){ if(el?.dataset.dy) dMese = el.dataset.dy + dMese.slice(4); dLiv = 'y'; }
+  else if(dLiv === 'y'){ if(el?.dataset.dm) dMese = el.dataset.dm; dLiv = 'm'; }
+  else return;
+  render();
+}
+$('v-diario').addEventListener('click', e => {
+  const t = e.target;
+  if(t.closest('[data-dz]')) return diaZoomOut();
+  const sp = t.closest('[data-dsp]'); if(sp) return diaSposta(+sp.dataset.dsp);
+  if(t.closest('[data-doggi]')){ dLiv = 'm'; dMese = TODAY().slice(0, 7); return render(); }
+  const d = t.closest('[data-dd]'); if(d) return diaApri(d.dataset.dd);
+  const b = t.closest('[data-dm],[data-dy]'); if(b) diaZoomIn(b);
+});
+$('v-diario').addEventListener('keydown', e => { const b = e.target.closest('[data-dm],[data-dy]'); if(b && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); diaZoomIn(b); } });
+function diaApri(d){
+  diaGiorno = d; diaMod = '';
+  $('diaTit').textContent = fLong.format(parse(d));
+  const fs = festa(d); $('diaFesta').textContent = fs || ''; $('diaFesta').hidden = !fs;
+  $('diaTesto').value = ''; $('diaOra').value = ''; $('diaErr').hidden = true; $('diaAgg').textContent = 'Aggiungi';
+  diaLista(); $('dlgDia').showModal();
+}
+function diaLista(){
+  const l = diaEv(diaGiorno);
+  $('diaLista').innerHTML = l.length ? l.map(e => `<li${e.id === diaMod ? ' class="mod"' : ''}>${e.ora ? `<span class="or">${e.ora}</span>` : ''}<span class="tx">${esc(e.t)}</span>
+    <span class="az"><button type="button" class="txt-btn" data-dmod="${e.id}">Modifica</button><button type="button" class="txt-btn rosso" data-ddel="${e.id}">Elimina</button></span></li>`).join('')
+    : '<li class="vuoto">Nessun evento in questo giorno.</li>';
+}
+async function diaScrivi(lista){
+  const d = diaGiorno, prima = DIA[d];
+  DIA = { ...DIA }; if(lista.length) DIA[d] = { ev: lista }; else delete DIA[d];
+  diaLista(); renderPresto();
+  try{ await backend.diarioSalva(d, lista); return true; }
+  catch(er){ DIA = { ...DIA }; if(prima) DIA[d] = prima; else delete DIA[d]; diaLista(); renderPresto();
+    $('diaErr').textContent = 'Non salvato: ' + (er.message || 'riprova'); $('diaErr').hidden = false; return false; }
+}
+$('diaForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = $('diaTesto').value.trim(), ora = oraD($('diaOra').value);
+  $('diaErr').hidden = true;
+  if(!t){ $('diaErr').textContent = 'Scrivi l\'evento.'; $('diaErr').hidden = false; $('diaTesto').focus(); return; }
+  if(ora === null){ $('diaErr').textContent = 'Ora non valida: scrivila come 9, 930 o 9:30.'; $('diaErr').hidden = false; $('diaOra').focus(); return; }
+  const l = diaEv(diaGiorno);
+  const nuova = diaMod ? l.map(x => x.id === diaMod ? { ...x, t, ora } : x) : [...l, { id: Date.now().toString(36), t, ora }];
+  const modifica = !!diaMod;
+  if(await diaScrivi(nuova)){ diaMod = ''; $('diaTesto').value = ''; $('diaOra').value = ''; $('diaAgg').textContent = 'Aggiungi'; diaLista(); toast(modifica ? 'Evento modificato' : 'Evento salvato'); }
+});
+$('diaOra').addEventListener('change', () => { const o = oraD($('diaOra').value); if(o) $('diaOra').value = o; });
+$('diaLista').addEventListener('click', async e => {
+  const m = e.target.closest('[data-dmod]');
+  if(m){ const x = diaEv(diaGiorno).find(v => v.id === m.dataset.dmod); if(!x) return;
+    diaMod = x.id; $('diaTesto').value = x.t; $('diaOra').value = x.ora || ''; $('diaAgg').textContent = 'Salva modifica'; diaLista(); $('diaTesto').focus(); return; }
+  const c = e.target.closest('[data-ddel]');
+  if(c){ const id = c.dataset.ddel; if(diaMod === id){ diaMod = ''; $('diaTesto').value = ''; $('diaOra').value = ''; $('diaAgg').textContent = 'Aggiungi'; }
+    if(await diaScrivi(diaEv(diaGiorno).filter(v => v.id !== id))) toast('Evento eliminato'); }
+});
+$('diaChiudi').onclick = () => $('dlgDia').close();
+$('dlgDia').addEventListener('click', e => { if(e.target === $('dlgDia')) $('dlgDia').close(); });
+
 function signedInStaff(u, sezioni){
-  me = u; STAFF = sezioni; RESP = sezioni.includes('criticita'); LIM = false; sbloccato = true;
+  me = u; STAFF = sezioni; RESP = sezioni.includes('criticita'); LIM = false; sbloccato = true; controllaMio();
   view = sezioni.length > 1 ? 'home' : sezioni[0]; calLevel = 'm'; month = TODAY().slice(0, 7);
   document.body.classList.add('staff'); document.body.classList.toggle('staff1', sezioni.length === 1);
   $('acct').textContent = (u.nome || u.email || '?').charAt(0).toUpperCase();
@@ -3165,7 +3333,7 @@ const storiaViste = [];
 let indietroArmato = false, avvisoUscita = 0;
 const armaIndietro = () => { if(indietroArmato) return; indietroArmato = true; try{ history.pushState({ bar: 1 }, ''); }catch(e){} };
 const vistaPermessa = v => !!v && (v === 'home' || SEZ.some(x => x.v === v) || ['giorni', 'calendario', 'spese', 'fatture', 'stipendi', 'riepilogo'].includes(v))
-  && !(LIM && SEZ.find(x => x.v === v)?.a2) && !(!STAFF && SEZ.find(x => x.v === v)?.dip) && !(STAFF && v !== 'home' && !STAFF.includes(v)) && !(STAFF && v === 'home' && STAFF.length < 2);
+  && !(LIM && SEZ.find(x => x.v === v)?.a2) && !(!STAFF && SEZ.find(x => x.v === v)?.dip) && !(!MIO && SEZ.find(x => x.v === v)?.mio) && !(STAFF && v !== 'home' && !STAFF.includes(v)) && !(STAFF && v === 'home' && STAFF.length < 2);
 function chiudiDialogo(d, W){ const ev = new W.Event('cancel', { cancelable: true }); d.dispatchEvent(ev); if(!ev.defaultPrevented && d.open) d.close(); }
 function passoIndietro(){
   const dlg = [...document.querySelectorAll('dialog[open]')].pop();
@@ -3232,6 +3400,7 @@ $('h1Home')?.addEventListener('click', () => setView('home'));
   area.addEventListener('touchend', e => {
     if(pinch && e.touches.length < 2){
       const r = pinch.d / pinch.d0, p = pinch; pinch = null; stopClick = Date.now();
+      if(view === 'diario'){ if(r < 0.75) diaZoomOut(); else if(r > 1.33 && dLiv !== 'm') diaZoomIn(document.elementFromPoint(p.x, p.y)?.closest('[data-dm],[data-dy]')); return; }
       if(r < 0.75) zoomOut();
       else if(r > 1.33 && calLevel !== 'm') zoomIn(document.elementFromPoint(p.x, p.y)?.closest('[data-m],[data-y]'));
       return;
@@ -3240,6 +3409,7 @@ $('h1Home')?.addEventListener('click', () => setView('home'));
       const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y;
       if(Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy) && Date.now() - swipe.t < 700){
         stopClick = Date.now();
+        if(view === 'diario'){ swipe = null; return diaSposta(dx < 0 ? 1 : -1); }
         if(dx < 0 && $('next').disabled) return;
         sposta(dx < 0 ? 1 : -1);
       }
@@ -3253,6 +3423,7 @@ $('h1Home')?.addEventListener('click', () => setView('home'));
     e.preventDefault();
     if(Date.now() - stopClick < 500) return;
     stopClick = Date.now();
+    if(view === 'diario'){ if(e.deltaY > 0) diaZoomOut(); else if(dLiv !== 'm') diaZoomIn(document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-dm],[data-dy]')); return; }
     if(e.deltaY > 0) zoomOut(); else if(calLevel !== 'm') zoomIn(document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-m],[data-y]'));
   }, { passive: false });
 })();
@@ -3433,6 +3604,7 @@ function signedIn(u){
     if(LIM && SEZ.find(x => x.v === view)?.a2) view = 'giorni';
     gate(null); render();
     setTimeout(controllaPromemoria, 1500);
+    controllaMio();
     riapriScadenze();
   });
   $('acct').textContent = (u.nome || u.email || '?').charAt(0).toUpperCase();
@@ -3546,6 +3718,8 @@ function startDemo(){
     setTipi: async t => { TIPI = t; storeSp(); },
     setSt: async (id, r) => { ST = { ...ST, [id]: r }; storeSt(); },
     getAccesso: async () => JSON.parse(lsGet('bar-prova-accesso') || 'null'),
+    diarioAscolta: cb => { let m = {}; try{ m = JSON.parse(lsGet('diario-prova') || '{}'); }catch(e){} cb(m); return () => {}; },
+    diarioSalva: async (d, ev) => { let m = {}; try{ m = JSON.parse(lsGet('diario-prova') || '{}'); }catch(e){} if(ev.length) m[d] = { ev }; else delete m[d]; lsSet('diario-prova', JSON.stringify(m)); },
     // Ricerca: i dati finti delle simulazioni di Orari, Brioche e Ferie (ci sono se quelle sezioni sono state aperte).
     ricercaDati: async () => { const j = k => { try{ return JSON.parse(lsGet(k) || 'null'); }catch(e){ return null; } };
       const o = j('orari-prova') || {}, b = j('brioche-prova') || {}, f = j('ferie-prova-2') || {};
@@ -3671,6 +3845,9 @@ async function startFirebase(){
       delMc: d => run(S.deleteDoc(S.doc(db, 'bar_marcature', auth.currentUser.email.toLowerCase(), 'giorni', d))),
       pdfMc: mese => run(S.addDoc(S.collection(db, 'bar_marcature', auth.currentUser.email.toLowerCase(), 'richieste_pdf'), { mese, creata: new Date().toISOString() })),
       setIva: n => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'iva'), { aliquota: n, aggiornato: new Date().toISOString(), da: auth.currentUser.email })),
+      // Diario personale: bar_diario/<email>/giorni/<data>, solo il proprietario (regole Firestore).
+      diarioAscolta: (cb, err) => S.onSnapshot(S.collection(db, 'bar_diario', auth.currentUser.email.toLowerCase(), 'giorni'), q => cb(Object.fromEntries(q.docs.map(d => [d.id, d.data()]))), e => err(nice(e))),
+      diarioSalva: (d, ev) => { const r = S.doc(db, 'bar_diario', auth.currentUser.email.toLowerCase(), 'giorni', d); return run(ev.length ? S.setDoc(r, { ev, aggiornato: new Date().toISOString() }) : S.deleteDoc(r)); },
       setPromemoria: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_fatture'), { ...p, da: auth.currentUser.email })),
       setScadenze: p => run(S.setDoc(S.doc(db, 'bar_impostazioni', 'promemoria_scadenze'), p)),
       getAccesso: async () => { const r = S.doc(db, 'bar_impostazioni', 'accesso'); let s = null; try{ s = await S.getDocFromCache(r); }catch(e){} if(!s || !s.exists()) s = await run(S.getDoc(r), true); return s.exists() ? s.data() : null; },
@@ -3884,7 +4061,7 @@ if('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.j
 /* Aggiornamento automatico: sul telefono l'app installata resta aperta in memoria e non ricarica la pagina.
    Quando torna in primo piano controlla la versione pubblicata (CACHE in sw.js): se è nuova, ricarica
    (solo se non c'è un foglio aperto, così non si perde quello che si sta scrivendo). Tenere uguale a sw.js. */
-const APP_VER = 'bar-v83';
+const APP_VER = 'bar-v84';
 let ultimoControllo = 0;
 async function controllaAggiornamento(){
   if(DEMO || Date.now() - ultimoControllo < 60e3) return;
