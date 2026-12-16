@@ -255,6 +255,24 @@ details.decise summary{cursor:pointer;font-weight:700;color:var(--muted);padding
 .check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:.9rem;cursor:pointer}
 .check input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--good);flex:none}
 .blocked-warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:.86rem;font-weight:600}
+/* calendario piccolo sotto una ferie */
+.minical{margin-top:14px}
+.mct{font-family:var(--f-display);font-weight:600;font-size:1.02rem;text-transform:capitalize;margin:10px 0 6px}
+.mcg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px 0}
+.mcw{font-size:.66rem;font-weight:700;color:var(--muted);text-align:center;text-transform:uppercase}
+.mcd{min-width:0;min-height:46px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;box-sizing:border-box;border:1.5px solid transparent}
+.mcd b{font-size:.8rem;font-variant-numeric:tabular-nums;line-height:1.35}
+.mcd.hol b{color:var(--bad)}
+.mcd.today b{text-decoration:underline;text-underline-offset:3px}
+.mcd.blk{background:repeating-linear-gradient(135deg,var(--soft) 0 4px,transparent 4px 8px)}
+.mcd i{font-style:normal;font-size:.58rem;font-weight:700;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.mcd i.c{color:var(--good)} .mcd i.p{color:var(--pend-fg)} .mcd i.e{color:var(--ev)}
+.mcd.in{--k:var(--pend);background:color-mix(in srgb,var(--k) 30%,var(--surface));border-block-color:var(--k)}
+.mcd.in.confermata{--k:var(--good)} .mcd.in.rifiutata{--k:var(--bad)}
+.mcd.ini{border-left-color:var(--k);border-radius:10px 0 0 10px}
+.mcd.fin{border-right-color:var(--k);border-radius:0 10px 10px 0}
+.mcd.ini.fin{border-radius:10px}
+.minical .hint{margin:8px 0 0}
 /* riepilogo giorni */
 .sum{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
 .stat{flex:1 1 130px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
@@ -968,12 +986,12 @@ function openReq(id){
   reqOpen = id;
   $('reqTitle').textContent = `Ferie di ${firstName(nm(r))}`;
   if(admin){
-    $('reqBody').innerHTML = adminCard(r);
+    $('reqBody').innerHTML = adminCard(r) + (r.stato === 'proposta' ? '' : miniCal(r));
     wireAdminCards($('reqBody'));
     const m = $('reqBody').querySelector('[data-motivo]'); if(m && same) m.value = motivo;
   } else {
     $('reqBody').innerHTML = `<div class="card"><div class="card-top"><div><div class="person"><i class="dot" style="--c:${statoCol(r)}"></i>${esc(nm(r))}</div><div class="range">${esc(rangeTxt(r))}</div><div class="meta">${daysTxt(r)}</div></div><span class="pill ${r.stato}">${statoTxt(r)}</span></div>
-      ${isMine(r) && r.stato === 'proposta' ? `<div class="meta" style="margin-top:8px">La decidiamo ${esc(nextWednesday())}. La trovi anche in "Le mie".</div><div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button><button class="btn ghost" data-ritira="${r.id}" type="button">Ritira la proposta</button></div>` : ''}</div>`;
+      ${isMine(r) && r.stato === 'proposta' ? `<div class="meta" style="margin-top:8px">La decidiamo ${esc(nextWednesday())}. La trovi anche in "Le mie".</div><div class="actions"><button class="btn ghost" data-mod="${r.id}" type="button">Modifica date</button><button class="btn ghost" data-ritira="${r.id}" type="button">Ritira la proposta</button></div>` : ''}</div>${miniCal(r)}`;
     const mb = $('reqBody').querySelector('[data-mod]'); if(mb) mb.onclick = () => openEdit(r.id);
     // Chi ha fatto la proposta (per errore, o non serve più) la toglie da qui, finché è in attesa.
     const rb = $('reqBody').querySelector('[data-ritira]');
@@ -1094,6 +1112,26 @@ function legaMie(){
 }
 
 /* ---------- da decidere (titolari) ---------- */
+// Calendario piccolo sotto una ferie: i mesi toccati dal periodo, con i suoi giorni evidenziati e chi altro è assente (o gli eventi) giorno per giorno.
+function miniCal(r){
+  const oggi = TODAY(), fine = parse(r.al.slice(0, 7) + '-01');
+  const altri = R.filter(x => x.id !== r.id && visibleOnCal(x));
+  let h = '';
+  for(let m = parse(r.dal.slice(0, 7) + '-01'); m <= fine; m.setMonth(m.getMonth() + 1)){
+    const nG = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    let c = '<span></span>'.repeat((m.getDay() + 6) % 7);
+    for(let g = 1; g <= nG; g++){
+      const d = iso(new Date(m.getFullYear(), m.getMonth(), g)), hol = holiday(d), dentro = r.dal <= d && d <= r.al;
+      const blk = BLOCCHI.some(b => b.dal <= d && d <= b.al);
+      const voci = [...altri.filter(x => x.dal <= d && d <= x.al).map(x => ({ k: x.stato === 'confermata' ? 'c' : 'p', t: firstName(nm(x)) })),
+        ...EVENTI.filter(e => e.dal <= d && d <= e.al).map(e => ({ k: 'e', t: e.titolo }))];
+      const vis = voci.length > 2 ? voci.slice(0, 1) : voci;
+      c += `<span class="mcd${dentro ? ' in ' + r.stato : ''}${d === r.dal ? ' ini' : ''}${d === r.al ? ' fin' : ''}${hol ? ' hol' : ''}${blk ? ' blk' : ''}${d === oggi ? ' today' : ''}" title="${esc([hol, blk ? 'Periodo bloccato' : '', ...voci.map(v => v.t)].filter(Boolean).join(', '))}"><b>${g}</b>${vis.map(v => `<i class="${v.k}">${esc(v.t)}</i>`).join('')}${voci.length > vis.length ? `<i>+${voci.length - vis.length}</i>` : ''}</span>`;
+    }
+    h += `<div class="mct">${fMonth.format(m)}</div><div class="mcg">${['lun','mar','mer','gio','ven','sab','dom'].map(x => `<span class="mcw">${x}</span>`).join('')}${c}</div>`;
+  }
+  return `<div class="minical" role="group" aria-label="Calendario del periodo ${esc(rangeTxt(r))}">${h}<p class="hint">Evidenziati i giorni di ${esc(firstName(nm(r)))}; nelle caselle gli altri assenti (verde confermati, giallo in attesa) e gli eventi (blu).${h.includes(' blk') ? ' A righe i giorni bloccati.' : ''}</p></div>`;
+}
 function overlapHtml(r){
   const others = R.filter(x => x.id !== r.id && x.email !== r.email && (x.stato === 'confermata' || x.stato === 'proposta') && overlaps(x, r))
     .sort((a, b) => a.dal.localeCompare(b.dal));
@@ -1126,6 +1164,7 @@ function adminCard(r){
         <button class="btn ghost" data-t104 type="button">${r.tipo === '104' ? 'Non è 104' : 'È un permesso 104'}</button>
         <input class="motivo" data-motivo placeholder="Motivo (se non confermi, lo vede la persona)" maxlength="300">
       </div>
+      ${miniCal(r)}
     </div>`;
   return `<div class="card" data-id="${r.id}">${head}
       ${r.stato === 'rifiutata' && r.motivo ? `<div class="note"><b>Motivo</b>${esc(r.motivo)}</div>` : ''}
