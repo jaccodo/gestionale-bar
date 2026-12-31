@@ -1036,7 +1036,7 @@ function vTurni(){
 
 /* ---------- Turni in PDF, da un giorno a un altro ----------
    Il file si crea qui nel telefono o nel PC (funziona anche senza internet): A4 orizzontale, una tabella per settimana,
-   persone sulle righe (solo i dipendenti, non i titolari) e giorni sulle colonne. In giallo gli orari diversi dallo standard. */
+   persone sulle righe (solo i dipendenti, non i titolari) e giorni sulle colonne. Mattina in azzurro e pomeriggio in arancione. */
 // PDF minimo: solo testo (Helvetica), rettangoli e linee. Coordinate dall'alto a sinistra, in punti.
 function creaPdf(W, H){
   const LARG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
@@ -1073,14 +1073,14 @@ function creaPdf(W, H){
 }
 function pdfTurni(dal, al){
   const W = 841.89, H = 595.28, M = 28, NOME = 118, G = (W - 2 * M - NOME) / 7, TESTA = 26, RIGA = 23;
+  const COL_M = '#cfe4fa', COL_P = '#ffdcb0';   // mattina, pomeriggio (come i pallini del calendario)
   const pers = attivi(), pdf = creaPdf(W, H), alto = TESTA + RIGA * pers.length;
   const corto = d => cap(wdShort(d)) + ' ' + +d.slice(8) + ' ' + fMs.format(parse(d)).replace('.', '');
   let y = 0;
   const nuova = () => { pdf.pagina(); y = M;
     pdf.testo('Turni – Cactus Cafe', M, y + 14, 17, { b: true });
     pdf.testo(`Da ${dataL(dal)} a ${dataL(al)}`, M, y + 29, 10, { col: '#555555' });
-    pdf.rett(W - M - 124, y + 20, 10, 10, '#fff0a0'); pdf.bordo(W - M - 124, y + 20, 10, 10, '#cccccc');
-    pdf.testo('orario diverso dal solito', W - M, y + 29, 10, { col: '#555555', al: 'r', max: 110 });
+    [['Mattina', COL_M, 128], ['Pomeriggio', COL_P, 66]].forEach(([t, c, dx]) => { pdf.rett(W - M - dx, y + 20, 10, 10, c); pdf.bordo(W - M - dx, y + 20, 10, 10, '#bbbbbb'); pdf.testo(t, W - M - dx + 14, y + 29, 10, { col: '#555555' }); });
     y += 40; };
   nuova();
   for(let lun = shiftDay(dal, -((parse(dal).getDay() + 6) % 7)), prima = true; lun <= al; lun = shiftDay(lun, 7), prima = false){
@@ -1096,13 +1096,13 @@ function pdfTurni(dal, al){
       pdf.bordo(M, y, NOME, RIGA, '#cfcfcf'); pdf.testo(p.nome, M + 6, y + 14.5, 9.5, { b: true, max: NOME - 10 });
       sett.forEach((d, i) => { const x = M + NOME + i * G, cx = x + G / 2;
         if(d < dal || d > al){ pdf.rett(x, y, G, RIGA, '#f1f1f1'); pdf.bordo(x, y, G, RIGA, '#cfcfcf'); return; }
-        const t = turnoDi(d, p.id), k = tipoT(t), b = !!t?.mod;
-        if(b) pdf.rett(x, y, G, RIGA, '#fff0a0');
+        const t = turnoDi(d, p.id), k = tipoT(t);
+        const f = !k || k === 'R' || k === 'F' ? [] : [[fascia(t.me, t.mu), COL_M], [fascia(t.pe, t.pu), COL_P]].filter(v => v[0]);
+        f.forEach(([, c], j) => pdf.rett(x, y + j * RIGA / f.length, G, RIGA / f.length, c));
         pdf.bordo(x, y, G, RIGA, '#cfcfcf');
         if(!k) return pdf.testo(!t && daDecidere(d) ? 'da decidere' : '–', cx, y + 14.5, 8, { col: '#a0a0a0', al: 'c' });
-        if(k === 'R' || k === 'F') return pdf.testo(TIPI[k].nome, cx, y + 14.5, 9, { b: k === 'F' || b, col: k === 'F' ? '#188046' : '#7a7a7a', al: 'c' });
-        const f = [fascia(t.me, t.mu), fascia(t.pe, t.pu)].filter(Boolean);
-        f.forEach((v, j) => pdf.testo(v, cx, y + (f.length > 1 ? 10 + j * 9.5 : 14.5), f.length > 1 ? 8.6 : 9.5, { b, al: 'c', max: G - 6 })); });
+        if(k === 'R' || k === 'F') return pdf.testo(TIPI[k].nome, cx, y + 14.5, 9, { b: k === 'F', col: k === 'F' ? '#188046' : '#7a7a7a', al: 'c' });
+        f.forEach(([v], j) => pdf.testo(v, cx, y + (f.length > 1 ? 8.8 + j * RIGA / 2 : 14.5), f.length > 1 ? 8.6 : 9.5, { al: 'c', max: G - 6 })); });
       y += RIGA;
     });
     y += 12;
@@ -1153,11 +1153,17 @@ function disegnaTurni(){
   const d = tAperto, fs = festa(d);
   $('tTitle').innerHTML = esc(fLong.format(parse(d))) + (fs ? `<small>${esc(fs)}</small>` : domenica(d) ? '<small>Domenica</small>' : '');
   const libero = daDecidere(d);
-  $('tBody').innerHTML = `${libero ? `<p class="hint" style="margin:0 0 10px">Oltre le prossime ${SETT_STD} settimane i turni non sono ancora decisi.</p>` : ''}<div class="tlist">${attiviTurni().map(p => { const t = turnoDi(d, p.id), o = oreT(t);
+  $('tBody').innerHTML = `${libero ? `<p class="hint" style="margin:0 0 10px">Oltre le prossime ${SETT_STD} settimane i turni non sono ancora decisi.</p>` : ''}<div class="tlist">${perEntrata(d).map(p => { const t = turnoDi(d, p.id), o = oreT(t);
     return `<div class="trow ${p.id === mioPid ? 'io' : ''}">${tagT(t)}<span class="tn"><b>${esc(p.nome)}</b><span>${esc(!t && libero ? 'Da decidere' : testoT(t))}${o ? ` · ${hm(o)} h` : ''}</span>${t?.mod ? `<small>Orario cambiato${t.n ? ': ' + esc(t.n) : ''}</small>` : ''}</span>
       ${tit() ? `<button class="btn ghost sm2" type="button" data-cambia="${esc(p.id)}">Cambia</button>` : ''}</div>`; }).join('')}</div>
     ${tit() ? '<p class="hint">"Cambia" vale solo per questo giorno e i dipendenti lo vedono. Gli orari di tutte le settimane si cambiano in Orari standard.</p>' : ''}`;
   $('tBody').querySelectorAll('[data-cambia]').forEach(b => b.onclick = () => apriMod(d, b.dataset.cambia));
+}
+// Persone di un giorno in ordine di entrata (a parità, chi esce prima); in fondo chi non lavora o non ha orari.
+function perEntrata(d){
+  const chiave = p => { const t = turnoDi(d, p.id); if(!t || assente(t)) return [t?.s === 'F' ? 3 : t ? 2 : 4, 0, 0];
+    const e = toMin(t.me || t.pe); return e == null ? [1, 0, 0] : [0, e, toMin(t.pu || t.mu) ?? 0]; };
+  return attiviTurni().map((p, i) => ({ p, k: [...chiave(p), i] })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2] || a.k[3] - b.k[3]).map(x => x.p);
 }
 function apriTurni(d){ tMode = 'turni'; tAperto = d; disegnaTurni(); if(!$('dlgT').open) $('dlgT').showModal(); }
 const spostaGiorno = k => { const d = shiftDay(tAperto, k); if(tMode === 'tmp' && (d < TMP.dal || d > TMP.al)) return; tAperto = d; disegnaTurni(); };
