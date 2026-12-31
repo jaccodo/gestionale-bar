@@ -206,6 +206,9 @@ dialog::backdrop{background:rgba(5,12,11,.5)}
 .btn.sm2{height:36px;padding:0 12px;font-size:.85rem}
 
 /* turni, orari standard, modifiche */
+.pdf2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pdf2 input{width:100%;min-width:0;box-sizing:border-box}
+.pdf-sotto{display:flex;margin:12px 0 4px}
 :root{--tM:#4f8fd0;--tP:#df8526}
 @media (prefers-color-scheme: dark){:root{--tM:#8cbcf0;--tP:#f0a85f}}
 .c .b.mod{outline:2px dashed var(--fg);outline-offset:-1px}
@@ -333,6 +336,20 @@ if(window.top === window.self) location.replace('../' + (location.search.include
     <div id="tBody"></div>
     <div class="actions"><span></span><button class="btn" type="button" id="tClose">Chiudi</button></div>
   </div>
+</dialog>
+
+<!-- Esporta i turni in PDF, dal giorno al giorno (solo titolari) -->
+<dialog id="dlgPdf">
+  <form class="sheet" id="pdfForm" novalidate>
+    <div class="sh-top"><h2 style="flex:1;text-transform:none">Esporta i turni in PDF</h2></div>
+    <div class="pchips" id="pdfRapidi"></div>
+    <div class="pdf2">
+      <label class="fld">Dal<input type="date" id="pdfDal"></label>
+      <label class="fld">Al (compreso)<input type="date" id="pdfAl"></label>
+    </div>
+    <p class="hint" id="pdfInfo" role="status" style="margin:0 2px 8px"></p>
+    <div class="actions"><button class="btn ghost" type="button" id="pdfCancel">Annulla</button><button class="btn" type="submit" id="pdfOk">Esporta PDF</button></div>
+  </form>
 </dialog>
 
 <!-- Modifica dell'orario di un giorno (solo titolari) -->
@@ -580,6 +597,7 @@ function render(){
   const V = $('view');
   V.querySelectorAll('[data-tday]').forEach(el => el.onclick = () => apriTurni(el.dataset.tday));
   V.querySelectorAll('[data-solo]').forEach(el => el.onclick = () => { soloIo = el.dataset.solo === '1'; render(); });
+  V.querySelectorAll('[data-pdfturni]').forEach(el => el.onclick = apriPdfTurni);
   if(tab === 'std') legaStd();
   if(tab === 'tmp') legaTmp();
   V.querySelectorAll('[data-day]').forEach(el => {
@@ -997,7 +1015,8 @@ function vTurni(){
       if(!k || (k === 'R' && !t.mod)) return '';
       return `<i class="b ${t.mod ? 'mod' : ''}" style="background:${TIPI[k].col}" title="${esc(p.nome)}: ${esc(testoT(t))}">${esc(sigla(p.nome))}</i>`; }).join('')}</span>`;
     const vuoto = !Object.keys(STD).length && !Object.keys(MOD).length;
-    return filtroMio('Tutti', 'Solo i miei') + griglia(cur, cella) + (meseSotto() ? `<div class="mese-sotto">${esc(fMonth.format(parse(cur + '-01')))}</div>` : '') + leg
+    return filtroMio('Tutti', 'Solo i miei') + griglia(cur, cella) + (meseSotto() ? `<div class="mese-sotto">${esc(fMonth.format(parse(cur + '-01')))}</div>` : '')
+      + (tit() ? '<div class="pdf-sotto"><button class="btn ghost" type="button" data-pdfturni>📄 Esporta PDF</button></div>' : '') + leg
       + `<p class="hint">${vuoto && tit() ? 'Ancora nessun turno: metti gli orari di ognuno nella scheda Orari standard. ' : ''}Gli orari standard si vedono fino al ${esc(fLong.format(parse(limiteStd())))}: dopo i giorni restano liberi finché non vengono inseriti i turni. Tocca un giorno per vedere gli orari di tutti. Tocca il mese in alto (o pizzica) per vedere l'anno.</p>`;
   }
   if(lvl === 'y'){
@@ -1014,6 +1033,117 @@ function vTurni(){
   return `<div class="anni">${anniDati().map(y => { const n = Object.values(MOD).filter(m => !m.std && m.data.startsWith(y) && (!soloIo || m.pid === mioPid)).length;
     return `<button type="button" class="mini" data-year="${y}"><h4>${y}</h4><div style="font-size:.85rem;color:var(--muted)">${n} ${n === 1 ? 'orario cambiato' : 'orari cambiati'}</div></button>`; }).join('')}</div><p class="hint">Tocca un anno per aprirlo.</p>`;
 }
+
+/* ---------- Turni in PDF, da un giorno a un altro ----------
+   Il file si crea qui nel telefono o nel PC (funziona anche senza internet): A4 orizzontale, una tabella per settimana,
+   persone sulle righe e giorni sulle colonne. In giallo gli orari diversi dallo standard. */
+// PDF minimo: solo testo (Helvetica), rettangoli e linee. Coordinate dall'alto a sinistra, in punti.
+function creaPdf(W, H){
+  const LARG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+  const largo = (t, c, b) => [...t].reduce((n, x) => { const k = x.normalize('NFD').charCodeAt(0); return n + (LARG[k - 32] || 556) * (b && /[a-z]/i.test(x) ? 1.07 : 1); }, 0) * c / 1000;
+  // Caratteri del PDF (WinAnsi): lettere accentate comprese; quelli che non ci sono diventano "?".
+  const SPEC = { '–': 150, '—': 151, '’': 146, '‘': 145, '“': 147, '”': 148, '…': 133, '€': 128 };
+  const cod = t => [...t].map(x => { const k = SPEC[x] || x.charCodeAt(0); return x === '(' || x === ')' || x === '\\' ? '\\' + x : x.length > 1 || k > 255 || k < 32 ? '?' : String.fromCharCode(k); }).join('');
+  const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(' '), n = v => v.toFixed(2);
+  const pagine = []; let q = null;
+  return {
+    pagina(){ q = []; pagine.push(q); },
+    rett(x, y, w, h, col){ q.push(`${rgb(col)} rg ${n(x)} ${n(H - y - h)} ${n(w)} ${n(h)} re f`); },
+    bordo(x, y, w, h, col){ q.push(`${rgb(col)} RG 0.6 w ${n(x)} ${n(H - y - h)} ${n(w)} ${n(h)} re S`); },
+    // al: 'c' = centrato su x, 'r' = finisce in x. max = larghezza massima (prima rimpicciolisce, poi taglia).
+    testo(t, x, y, c, { b = false, col = '#1a1a1a', al = 'l', max = 0 } = {}){
+      t = String(t); let l = largo(t, c, b);
+      if(max && l > max){ c = Math.max(c * .78, c * max / l); while(t.length > 2 && largo(t, c, b) > max) t = t.replace(/.…?$/u, '') + '…'; l = largo(t, c, b); }
+      q.push(`BT /${b ? 'B' : 'R'} ${n(c)} Tf ${rgb(col)} rg ${n(al === 'c' ? x - l / 2 : al === 'r' ? x - l : x)} ${n(H - y)} Td (${cod(t)}) Tj ET`);
+    },
+    quante: () => pagine.length,
+    suPagina(i, f){ q = pagine[i]; f(); },
+    blob(titolo){
+      const ogg = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${pagine.length} /Kids [${pagine.map((_, i) => 6 + i * 2 + ' 0 R').join(' ')}] >>`,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>', `<< /Title (${cod(titolo)}) >>`];
+      pagine.forEach((pg, i) => { const st = pg.join('\n');
+        ogg.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /R 3 0 R /B 4 0 R >> >> /Contents ${7 + i * 2} 0 R >>`, `<< /Length ${st.length} >>\nstream\n${st}\nendstream`); });
+      let f = '%PDF-1.4\n'; const pos = [];
+      ogg.forEach((o, i) => { pos.push(f.length); f += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+      const x = f.length;
+      f += `xref\n0 ${ogg.length + 1}\n0000000000 65535 f \n${pos.map(v => String(v).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${ogg.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${x}\n%%EOF`;
+      return new Blob([Uint8Array.from(f, k => k.charCodeAt(0))], { type: 'application/pdf' });
+    },
+  };
+}
+function pdfTurni(dal, al){
+  const W = 841.89, H = 595.28, M = 28, NOME = 118, G = (W - 2 * M - NOME) / 7, TESTA = 26, RIGA = 23;
+  const pers = attiviTurni(), pdf = creaPdf(W, H), alto = TESTA + RIGA * pers.length;
+  const corto = d => cap(wdShort(d)) + ' ' + +d.slice(8) + ' ' + fMs.format(parse(d)).replace('.', '');
+  let y = 0;
+  const nuova = () => { pdf.pagina(); y = M;
+    pdf.testo('Turni – Cactus Cafe', M, y + 14, 17, { b: true });
+    pdf.testo(`Da ${dataL(dal)} a ${dataL(al)}`, M, y + 29, 10, { col: '#555555' });
+    pdf.rett(W - M - 124, y + 20, 10, 10, '#fff0a0'); pdf.bordo(W - M - 124, y + 20, 10, 10, '#cccccc');
+    pdf.testo('orario diverso dal solito', W - M, y + 29, 10, { col: '#555555', al: 'r', max: 110 });
+    y += 40; };
+  nuova();
+  for(let lun = shiftDay(dal, -((parse(dal).getDay() + 6) % 7)), prima = true; lun <= al; lun = shiftDay(lun, 7), prima = false){
+    if(!prima && y + alto > H - M - 8) nuova();
+    const sett = Array.from({ length: 7 }, (_, i) => shiftDay(lun, i));
+    pdf.rett(M, y, NOME, TESTA, '#1c2230'); pdf.testo('Persona', M + 6, y + 16, 9.5, { b: true, col: '#ffffff' });
+    sett.forEach((d, i) => { const x = M + NOME + i * G, dentro = d >= dal && d <= al, fs = dentro ? festa(d) : '';
+      pdf.rett(x, y, G, TESTA, !dentro ? '#9aa0ab' : rosso(d) ? '#a83232' : '#1c2230');
+      pdf.testo(corto(d), x + G / 2, y + (fs ? 11.5 : 16), 9.5, { b: true, col: '#ffffff', al: 'c', max: G - 6 });
+      if(fs) pdf.testo(fs, x + G / 2, y + 21.5, 7, { col: '#ffffff', al: 'c', max: G - 6 }); });
+    y += TESTA;
+    pers.forEach(p => {
+      pdf.bordo(M, y, NOME, RIGA, '#cfcfcf'); pdf.testo(p.nome, M + 6, y + 14.5, 9.5, { b: true, max: NOME - 10 });
+      sett.forEach((d, i) => { const x = M + NOME + i * G, cx = x + G / 2;
+        if(d < dal || d > al){ pdf.rett(x, y, G, RIGA, '#f1f1f1'); pdf.bordo(x, y, G, RIGA, '#cfcfcf'); return; }
+        const t = turnoDi(d, p.id), k = tipoT(t), b = !!t?.mod;
+        if(b) pdf.rett(x, y, G, RIGA, '#fff0a0');
+        pdf.bordo(x, y, G, RIGA, '#cfcfcf');
+        if(!k) return pdf.testo(!t && daDecidere(d) ? 'da decidere' : '–', cx, y + 14.5, 8, { col: '#a0a0a0', al: 'c' });
+        if(k === 'R' || k === 'F') return pdf.testo(TIPI[k].nome, cx, y + 14.5, 9, { b: k === 'F' || b, col: k === 'F' ? '#188046' : '#7a7a7a', al: 'c' });
+        const f = [fascia(t.me, t.mu), fascia(t.pe, t.pu)].filter(Boolean);
+        f.forEach((v, j) => pdf.testo(v, cx, y + (f.length > 1 ? 10 + j * 9.5 : 14.5), f.length > 1 ? 8.6 : 9.5, { b, al: 'c', max: G - 6 })); });
+      y += RIGA;
+    });
+    y += 12;
+  }
+  const tot = pdf.quante();
+  for(let i = 0; i < tot; i++) pdf.suPagina(i, () => pdf.testo(`Pagina ${i + 1} di ${tot}`, W - M, H - 14, 8, { col: '#888888', al: 'r' }));
+  return pdf.blob('Turni Cactus Cafe');
+}
+const LIM_PDF = 366;   // giorni al massimo in un PDF
+function periodiPdf(){
+  const o = TODAY(), l = shiftDay(o, -((parse(o).getDay() + 6) % 7));
+  return [[cap(fMonth.format(parse(cur + '-01'))), cur + '-01', cur + '-' + pad(daysIn(cur))], ['Questa settimana', l, shiftDay(l, 6)], ['Prossima settimana', shiftDay(l, 7), shiftDay(l, 13)]];
+}
+function disegnaPdf(){
+  const dal = $('pdfDal').value, al = $('pdfAl').value, n = dal && al ? Math.round((parse(al) - parse(dal)) / 864e5) + 1 : 0;
+  $('pdfRapidi').innerHTML = periodiPdf().map(([t, a, b]) => `<button type="button" class="pchip" data-a="${a}" data-b="${b}" aria-pressed="${a === dal && b === al}">${esc(t)}</button>`).join('');
+  $('pdfRapidi').querySelectorAll('button').forEach(b => b.onclick = () => { $('pdfDal').value = b.dataset.a; $('pdfAl').value = b.dataset.b; disegnaPdf(); });
+  const err = !dal || !al ? 'Scegli il primo e l\'ultimo giorno.' : n < 1 ? 'L\'ultimo giorno è prima del primo.' : n > LIM_PDF ? 'Il periodo è troppo lungo: al massimo un anno.' : '';
+  $('pdfOk').disabled = !!err;
+  $('pdfInfo').textContent = err || `${n} ${n === 1 ? 'giorno' : 'giorni'}.${al > limiteStd() ? ` I giorni dopo ${dataL(limiteStd())} senza turni inseriti escono "da decidere".` : ''}`;
+}
+function apriPdfTurni(){ const [, a, b] = periodiPdf()[0]; $('pdfDal').value = a; $('pdfAl').value = b; disegnaPdf(); $('dlgPdf').showModal(); }
+$('pdfDal').onchange = () => { if($('pdfDal').value && $('pdfAl').value < $('pdfDal').value) $('pdfAl').value = $('pdfDal').value; disegnaPdf(); };
+$('pdfAl').onchange = disegnaPdf;
+$('pdfCancel').onclick = () => $('dlgPdf').close();
+$('dlgPdf').addEventListener('click', e => { if(e.target === $('dlgPdf')) $('dlgPdf').close(); });
+// Sul telefono si apre "Condividi" (WhatsApp, mail, Salva su File); sul PC il file si scarica.
+$('pdfForm').onsubmit = async e => {
+  e.preventDefault(); disegnaPdf(); if($('pdfOk').disabled) return;
+  const dal = $('pdfDal').value, al = $('pdfAl').value;
+  let file;
+  try{ file = new File([pdfTurni(dal, al)], `Turni dal ${dal.split('-').reverse().join('-')} al ${al.split('-').reverse().join('-')}.pdf`, { type: 'application/pdf' }); }
+  catch(er){ $('pdfInfo').textContent = 'PDF non riuscito: ' + (er.message || 'riprova'); return; }
+  if(matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })){
+    try{ await navigator.share({ files: [file] }); $('dlgPdf').close(); return; }
+    catch(er){ if(er.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'), u = URL.createObjectURL(file);
+  a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  $('dlgPdf').close(); toast('PDF scaricato: ' + file.name);
+};
 
 /* Foglio con i turni di tutti in un giorno. */
 let tAperto = null;
