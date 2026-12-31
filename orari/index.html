@@ -1036,7 +1036,7 @@ function vTurni(){
 
 /* ---------- Turni in PDF, da un giorno a un altro ----------
    Il file si crea qui nel telefono o nel PC (funziona anche senza internet): A4 orizzontale, una tabella per settimana,
-   persone sulle righe e giorni sulle colonne. In giallo gli orari diversi dallo standard. */
+   persone sulle righe (solo i dipendenti, non i titolari) e giorni sulle colonne. In giallo gli orari diversi dallo standard. */
 // PDF minimo: solo testo (Helvetica), rettangoli e linee. Coordinate dall'alto a sinistra, in punti.
 function creaPdf(W, H){
   const LARG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
@@ -1073,7 +1073,7 @@ function creaPdf(W, H){
 }
 function pdfTurni(dal, al){
   const W = 841.89, H = 595.28, M = 28, NOME = 118, G = (W - 2 * M - NOME) / 7, TESTA = 26, RIGA = 23;
-  const pers = attiviTurni(), pdf = creaPdf(W, H), alto = TESTA + RIGA * pers.length;
+  const pers = attivi(), pdf = creaPdf(W, H), alto = TESTA + RIGA * pers.length;
   const corto = d => cap(wdShort(d)) + ' ' + +d.slice(8) + ' ' + fMs.format(parse(d)).replace('.', '');
   let y = 0;
   const nuova = () => { pdf.pagina(); y = M;
